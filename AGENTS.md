@@ -49,6 +49,7 @@ Build a NiceGUI interface in `src/ui/` that lets the researcher run every use ca
 * shows a confirmation dialog before `remove_from_queue` on a `DOWNLOADED` or `ANNOTATED` item, with the text "The PDF and all notes for this paper will be deleted. This cannot be undone.", and before `archive`;
 * catches `TriageError`, and `OSError` from saving or deleting files, shows the message with `ui.notify`, and does not crash;
 * disables the export buttons when `paper.metadata_verified` is false and lists the missing fields in a tooltip;
+* shows an Open PDF link on every queue and archive card whose item has a `pdf_path`, which opens the saved file in a new browser tab (`UC-07` step 5);
 * calls `JsonStateStore.save` after every action that changes state.
 
 ### 7. Traceability

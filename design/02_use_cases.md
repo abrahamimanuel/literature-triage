@@ -191,6 +191,7 @@ Main success scenario:
 2. System checks that the item is `TRIAGED` and has no stored PDF.
 3. System checks that the item's topic has downloads left today.
 4. System downloads the PDF from arXiv, saves it locally, records its path on the item, adds one to the topic's download count for today, and moves the item to `DOWNLOADED`.
+5. The interface shows an Open PDF link on the paper. The link opens the saved PDF in a new browser tab, both in the reading queue and later in the Archive.
 
 Extensions:
 
