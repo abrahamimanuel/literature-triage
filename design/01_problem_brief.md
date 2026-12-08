@@ -154,6 +154,7 @@ BR-20 arXiv failures. If arXiv cannot be reached or returns an error while fetch
 | F5 | Can the relevance threshold be changed? | Yes, at any time | BR-06 |
 | F6 | Is a new version with a changed title but the same arXiv ID a duplicate? | Yes. The same arXiv ID always means the same paper. | BR-03 |
 | F7 | Does an archived paper keep the New Version Available flag? | No. Archiving clears it. | BR-14 |
+| F8 | Can an archived paper be restored? | No. Archiving stays final, and the confirmation says it cannot be undone. | BR-14 |
 
 ## 7. Target tech stack and architecture
 

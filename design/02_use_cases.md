@@ -264,7 +264,7 @@ Kingma, D. P., & Ba, J. (2014). Adam: A Method for Stochastic Optimization (arXi
 Main success scenario:
 
 1. Researcher clicks Archive on a paper in the reading queue.
-2. The interface asks the researcher to confirm.
+2. The interface asks the researcher to confirm and says that archiving cannot be undone.
 3. Researcher confirms.
 4. System moves the item to `ARCHIVED`, records the reason as archived by the researcher, and clears the New Version Available flag. The PDF and notes stay.
 5. The paper leaves the reading queue and appears in the Archive view.
