@@ -69,14 +69,19 @@ class ArxivHttpGateway(ArxivGateway):
             root = ElementTree.fromstring(response.text)
             entries = root.findall(f"{{{_ATOM}}}entry")
             return [self._parse_entry(entry) for entry in entries]
-        except (ElementTree.ParseError, ValueError, KeyError, IndexError, AttributeError) as error:
-            raise ArxivUnavailableError(f"arXiv returned an answer we could not read: {error}") from error
+        except (ElementTree.ParseError, ValueError, KeyError, IndexError, AttributeError):
+            raise ArxivUnavailableError("arXiv sent a reply this app could not read. Try again, or use simpler search words.")
 
     def download_pdf(self, paper: ArxivPaper) -> bytes:
         """Return the PDF bytes of a paper. Implements UC-07."""
         self._wait()
         try:
             response = httpx.get(paper.pdf_url, follow_redirects=True, timeout=_TIMEOUT)
+        except httpx.HTTPError as error:
+            raise _reach_error(error) from error
+        if response.status_code == 404:
+            raise ArxivUnavailableError(f"arXiv has no PDF for '{paper.arxiv_id}'. The paper may have been withdrawn.")
+        try:
             response.raise_for_status()
         except httpx.HTTPError as error:
             raise _reach_error(error) from error
