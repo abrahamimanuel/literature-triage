@@ -226,6 +226,7 @@ ReadingQueueItem ..> InvalidStateTransitionError : <<raises>>
 ReadingQueueItem ..> DuplicateDownloadError : <<raises>>
 ResearchTopic ..> DownloadQuotaExceededError : <<raises>>
 TriageEngine ..> DownloadQuotaExceededError : <<raises>>
+TriageEngine ..> InvalidStateTransitionError : <<raises>>
 TriageEngine ..> InvalidInputError : <<raises>>
 ResearchTopic ..> InvalidInputError : <<raises>>
 RelevanceScorer ..> InvalidInputError : <<raises>>

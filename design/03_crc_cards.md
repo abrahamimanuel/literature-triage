@@ -171,7 +171,7 @@ All domain exceptions inherit from `TriageError`, so the UI can catch them in on
 
 | Exception | Raised by | Business rule |
 | :--- | :--- | :--- |
-| `InvalidStateTransitionError` | `ReadingQueueItem` | BR-18 |
+| `InvalidStateTransitionError` | `TriageEngine.remove_from_queue` (checks `is_in_queue()` before deleting the PDF), `ReadingQueueItem` | BR-18 |
 | `DownloadQuotaExceededError` | `TriageEngine.download_pdf` (checks before downloading), `ResearchTopic.record_download` (safety check) | BR-10 |
 | `DuplicateDownloadError` | `ReadingQueueItem.ensure_can_download` | BR-12 |
 | `UnverifiedMetadataError` | `BibtexExporter.export` | BR-16 |
