@@ -112,27 +112,27 @@ def _item_from_dict(data: dict, topics_by_name: dict[str, ResearchTopic]) -> Rea
 
 
 class JsonStateStore:
-    """Loads and saves the engine's topics, items, and threshold. Implements UC-01."""
+    """Loads and saves the engine's topics, items, and threshold. Implements the JSON store in design/01_problem_brief.md section 7."""
 
     def __init__(self, path: str = "data/store.json") -> None:
         self._path = path
 
     def load(self, arxiv: ArxivGateway, pdf_store: PdfStore) -> TriageEngine:
-        """Rebuild an engine from the saved file, or start empty. Implements UC-01."""
+        """Rebuild an engine from the saved file, or start empty."""
         try:
             with open(self._path, "r", encoding="utf-8") as file:
                 data = json.load(file)
         except FileNotFoundError:
             return TriageEngine(arxiv, pdf_store)
         except (OSError, ValueError) as error:
-            raise ValueError(f"Cannot load saved state from '{self._path}': {error}") from error
+            raise ValueError(f"Could not read the saved data in '{self._path}' ({error}). Fix the file, or move it somewhere else to start with an empty library.") from error
         try:
             return self._rebuild(data, arxiv, pdf_store)
         except (KeyError, TypeError, ValueError) as error:
-            raise ValueError(f"Cannot load saved state from '{self._path}': {error}") from error
+            raise ValueError(f"Could not read the saved data in '{self._path}' ({error}). Fix the file, or move it somewhere else to start with an empty library.") from error
 
     def save(self, engine: TriageEngine) -> None:
-        """Write the engine's state atomically to the saved file. Implements UC-01."""
+        """Write the engine's state atomically to the saved file."""
         data = {
             "threshold": engine.get_relevance_threshold(),
             "topics": [_topic_to_dict(topic) for topic in engine.get_all_topics()],

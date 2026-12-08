@@ -1,4 +1,4 @@
-"""Acceptance tests for lookup errors (TC-44 to TC-45)."""
+"""Acceptance tests for lookup errors (TC-44 and TC-45)."""
 
 import pytest
 

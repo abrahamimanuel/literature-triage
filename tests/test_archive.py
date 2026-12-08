@@ -1,4 +1,4 @@
-"""Acceptance tests for archiving and the final state (TC-40 to TC-43)."""
+"""Acceptance tests for archiving and the final state (TC-40 to TC-43, TC-52)."""
 
 import pytest
 

@@ -2,7 +2,7 @@
 
 
 class TriageError(Exception):
-    """Base class for every domain error."""
+    """Base class for every domain error, so the UI can catch them in one place. Implements the exception hierarchy in design/03_crc_cards.md."""
 
 
 class InvalidStateTransitionError(TriageError):

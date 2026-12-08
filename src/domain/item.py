@@ -78,16 +78,16 @@ class ReadingQueueItem:
     def ensure_can_download(self) -> None:
         """Check that a download is allowed in this status. Implements UC-07."""
         if self.status in (ReadingStatus.DISCOVERED, ReadingStatus.ARCHIVED):
-            raise InvalidStateTransitionError("A discovered or archived paper cannot be downloaded.")
+            raise InvalidStateTransitionError("Only a paper in the reading queue can be downloaded.")
         if self.pdf_path is not None and not self.new_version_available:
-            raise DuplicateDownloadError("This paper's PDF is already downloaded.")
+            raise DuplicateDownloadError("This paper's PDF is already downloaded. It can be downloaded again only when arXiv has a newer version.")
 
     def mark_downloaded(self, pdf_path: str) -> None:
         """Record a finished download. Implements UC-07."""
         if self.status in (ReadingStatus.DISCOVERED, ReadingStatus.ARCHIVED):
-            raise InvalidStateTransitionError("A discovered or archived paper cannot be downloaded.")
+            raise InvalidStateTransitionError("Only a paper in the reading queue can be downloaded.")
         if self.pdf_path is not None and not self.new_version_available:
-            raise DuplicateDownloadError("This paper's PDF is already downloaded.")
+            raise DuplicateDownloadError("This paper's PDF is already downloaded. It can be downloaded again only when arXiv has a newer version.")
         self.pdf_path = pdf_path
         self.new_version_available = False
         if self.status is ReadingStatus.TRIAGED:
@@ -96,21 +96,21 @@ class ReadingQueueItem:
     def add_note(self, note: Note) -> None:
         """Add a note, moving a downloaded paper to annotated. Implements UC-08."""
         if self.status not in (ReadingStatus.DOWNLOADED, ReadingStatus.ANNOTATED):
-            raise InvalidStateTransitionError("Only a downloaded or annotated paper can be annotated.")
+            raise InvalidStateTransitionError("Download the PDF before adding a note.")
         self.notes.append(note)
         self.status = ReadingStatus.ANNOTATED
 
     def archive(self) -> None:
         """Archive this paper at the researcher's request. Implements UC-10."""
         if self.status not in (ReadingStatus.DOWNLOADED, ReadingStatus.ANNOTATED):
-            raise InvalidStateTransitionError("Only a downloaded or annotated paper can be archived.")
+            raise InvalidStateTransitionError("Download the PDF before archiving this paper.")
         self.status = ReadingStatus.ARCHIVED
         self.archive_reason = ArchiveReason.BY_RESEARCHER
         self.queue_position = None
         self.new_version_available = False
 
     def apply_new_version(self, paper: ArxivPaper) -> None:
-        """Replace the paper with a newer version, flagging it when it can still be downloaded. Implements UC-02."""
+        """Replace the paper with a newer version and flag it, unless the item is archived. Implements UC-02."""
         self.paper = paper
         if self.status is not ReadingStatus.ARCHIVED:
             self.new_version_available = True

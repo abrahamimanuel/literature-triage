@@ -20,7 +20,7 @@ def _subscribed_topic(topics: dict[str, ResearchTopic], topic_name: str) -> Rese
     if topic is None:
         raise InvalidInputError(f"No topic named '{name}'.")
     if not topic.is_subscribed:
-        raise InvalidInputError(f"Topic '{topic.name}' is not subscribed.")
+        raise InvalidInputError(f"Topic '{topic.name}' is not subscribed. Search for it again to subscribe.")
     return topic
 
 

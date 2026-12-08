@@ -1,9 +1,10 @@
 """The NiceGUI interface for the Literature Triage & arXiv Digest Engine."""
 
 import asyncio
+import os
 from datetime import date, datetime
 
-from nicegui import run, ui
+from nicegui import app, run, ui
 
 from src.domain import ArchiveReason, CitationFormat, ReadingStatus, TriageError
 from src.infrastructure.arxiv_http import ArxivHttpGateway
@@ -24,6 +25,14 @@ STATUS_LABELS = {
     ReadingStatus.ARCHIVED: "Archived",
 }
 
+FIELD_LABELS = {
+    "arxiv_id": "arXiv ID",
+    "title": "title",
+    "authors": "authors",
+    "published": "publication date",
+    "abs_url": "arXiv page link",
+}
+
 REASON_LABELS = {
     ArchiveReason.LOW_RELEVANCE: "low relevance",
     ArchiveReason.BY_RESEARCHER: "archived by you",
@@ -42,16 +51,18 @@ except Exception as error:
 engine_lock = asyncio.Lock()
 
 
-def save_state() -> None:
+def save_state() -> bool:
     try:
         state_store.save(engine)
     except OSError:
         ui.notify("Could not save your changes to data/store.json. Close any program that has it open and try again.")
+        return False
+    return True
 
 
 def _file_error_message(error: OSError) -> str:
     filename = error.filename or "the file"
-    return f"Could not use the file '{filename}'. Close any program that has it open and try again."
+    return f"Could not write or delete the file '{filename}'. Close any program that has it open, check there is free disk space, and try again."
 
 
 async def perform(action, *args, blocking: bool = False, refresh=(), success_message: str | None = None):
@@ -63,8 +74,7 @@ async def perform(action, *args, blocking: bool = False, refresh=(), success_mes
                 result = await run.io_bound(action, *args)
             else:
                 result = action(*args)
-            save_state()
-            if success_message is not None:
+            if save_state() and success_message is not None:
                 ui.notify(success_message)
         except TriageError as error:
             ui.notify(str(error))
@@ -92,7 +102,7 @@ async def read_engine(fn, *args):
 def _summary_text(summary) -> str:
     return (
         f"{summary.topic_name}: {summary.new_count} new, {summary.updated_count} updated, "
-        f"{summary.ignored_count} ignored, {summary.auto_archived_count} auto-archived."
+        f"{summary.ignored_count} already saved, {summary.auto_archived_count} archived for low relevance."
     )
 
 
@@ -119,15 +129,15 @@ async def refresh_topic(topic_name: str) -> None:
 
 
 async def update_keywords(topic_name: str, keywords: list[str]) -> None:
-    await perform(engine.update_topic_keywords, topic_name, keywords, refresh=(render_topics,))
+    await perform(engine.update_topic_keywords, topic_name, keywords, refresh=(render_topics,), success_message="Keywords updated.")
 
 
 async def set_daily_limit(topic_name: str, limit: int) -> None:
-    await perform(engine.set_topic_daily_limit, topic_name, limit, refresh=(render_topics,))
+    await perform(engine.set_topic_daily_limit, topic_name, limit, refresh=(render_topics,), success_message="Daily download limit updated.")
 
 
 async def unsubscribe_topic(topic_name: str) -> None:
-    await perform(engine.unsubscribe_topic, topic_name, refresh=(render_topics,))
+    await perform(engine.unsubscribe_topic, topic_name, refresh=(render_topics,), success_message="Topic deleted. Papers already fetched for it stay where they are.")
 
 
 async def tick_item(item_id: str) -> bool:
@@ -147,11 +157,11 @@ async def untick_item(item_id: str) -> bool:
 
 
 async def download_item(item_id: str) -> None:
-    await perform(engine.download_pdf, item_id, date.today(), blocking=True, refresh=(render_queue, render_topics))
+    await perform(engine.download_pdf, item_id, date.today(), blocking=True, refresh=(render_queue, render_topics), success_message="PDF downloaded.")
 
 
 async def annotate_item(item_id: str, text: str) -> None:
-    await perform(engine.annotate, item_id, text, datetime.now(), refresh=(render_queue,))
+    await perform(engine.annotate, item_id, text, datetime.now(), refresh=(render_queue,), success_message="Note saved.")
 
 
 async def archive_item(item_id: str) -> bool:
@@ -246,11 +256,11 @@ def _export_buttons(item) -> None:
         bibtex = ui.button("BibTeX", on_click=lambda: export_item(item, CitationFormat.BIBTEX))
         apa = ui.button("APA", on_click=lambda: export_item(item, CitationFormat.APA))
         if not item.paper.metadata_verified:
-            missing = ", ".join(item.paper.missing_citation_fields())
+            missing = ", ".join(FIELD_LABELS[field] for field in item.paper.missing_citation_fields())
             bibtex.disable()
             apa.disable()
-            bibtex.tooltip(f"Cannot export. Missing or invalid fields: {missing}")
-            apa.tooltip(f"Cannot export. Missing or invalid fields: {missing}")
+            bibtex.tooltip(f"Export is off because arXiv's record for this paper has no valid {missing}.")
+            apa.tooltip(f"Export is off because arXiv's record for this paper has no valid {missing}.")
 
 
 def _authors(item) -> str:
@@ -262,7 +272,7 @@ def _feed_card(item) -> None:
         card = ui.card().classes("w-full transition-all duration-300 ease-in-out")
         with card:
             with ui.row():
-                ui.label(f"{item.relevance_score}").classes("font-bold")
+                ui.label(f"Score {item.relevance_score}").classes("font-bold")
                 ui.link(item.paper.title, item.paper.abs_url, new_tab=True).classes("font-bold")
                 if item.new_version_available:
                     ui.badge("New Version Available", color="orange")
@@ -300,7 +310,10 @@ def _queue_card(item) -> None:
                     ui.badge("New Version Available", color="orange")
             ui.label(f"Status: {STATUS_LABELS[item.status]}")
             ui.label(_authors(item))
-            ui.button("Download PDF", on_click=lambda: download_item(item.item_id))
+            with ui.row():
+                ui.button("Download PDF", on_click=lambda: download_item(item.item_id))
+                if item.pdf_path is not None:
+                    ui.link("Open PDF", f"/pdfs/{os.path.basename(item.pdf_path)}", new_tab=True)
             for note in item.notes:
                 ui.label(f"{note.text}  ({note.created_at:%Y-%m-%d %H:%M})")
             with ui.row():
@@ -316,6 +329,8 @@ def _archive_card(item) -> None:
         ui.label(_authors(item))
         reason = REASON_LABELS.get(item.archive_reason, "")
         ui.label(f"Reason: {reason}")
+        if item.pdf_path is not None:
+            ui.link("Open PDF", f"/pdfs/{os.path.basename(item.pdf_path)}", new_tab=True)
         for note in item.notes:
             ui.label(f"{note.text}  ({note.created_at:%Y-%m-%d %H:%M})")
         _export_buttons(item)
@@ -354,21 +369,36 @@ def render_topics() -> None:
 
 def render_feed() -> None:
     feed_panel.clear()
-    for item in engine.get_feed():
+    items = engine.get_feed()
+    if not items:
+        with feed_panel:
+            ui.label("No papers waiting here. Search a topic, or refresh one, to fetch more.")
+    for item in items:
         _feed_card(item)
 
 
 def render_queue() -> None:
     queue_panel.clear()
-    for item in engine.get_reading_queue():
+    items = engine.get_reading_queue()
+    if not items:
+        with queue_panel:
+            ui.label("The reading queue is empty. Tick papers in the feed to add them.")
+    for item in items:
         _queue_card(item)
 
 
 def render_archive() -> None:
     archive_panel.clear()
-    for item in engine.get_archive():
+    items = engine.get_archive()
+    if not items:
+        with archive_panel:
+            ui.label("Nothing archived yet.")
+    for item in items:
         _archive_card(item)
 
+
+os.makedirs("data/pdfs", exist_ok=True)
+app.add_static_files("/pdfs", "data/pdfs", max_cache_age=0)
 
 with ui.dialog() as settings_dialog, ui.card().style("min-width: 24rem"):
     ui.label("Settings").classes("font-bold")

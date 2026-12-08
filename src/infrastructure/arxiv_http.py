@@ -86,7 +86,7 @@ class ArxivHttpGateway(ArxivGateway):
         except httpx.HTTPError as error:
             raise _reach_error(error) from error
         if not response.content.startswith(b"%PDF"):
-            raise ArxivUnavailableError(f"arXiv did not return a PDF for '{paper.arxiv_id}'.")
+            raise ArxivUnavailableError(f"arXiv did not return a PDF for '{paper.arxiv_id}'. Try again later, or open the paper's page on arxiv.org.")
         return response.content
 
     def _wait(self) -> None:
