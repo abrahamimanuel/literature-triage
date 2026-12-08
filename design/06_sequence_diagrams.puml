@@ -1,0 +1,223 @@
+@startuml
+title Sequence diagram: UC-01 Search and subscribe to topic (includes UC-02 Fetch and deduplicate, UC-03 Score relevance)
+
+actor Researcher
+participant ":TriageEngine" as Engine
+participant "t:ResearchTopic" as Topic
+participant ":ArxivGateway" as Arxiv
+participant "p:ArxivPaper" as Paper
+participant ":RelevanceScorer" as Scorer
+participant "i:ReadingQueueItem" as Item
+participant "s:FetchSummary" as Summary
+
+Researcher -> Engine : search_topic(query)
+activate Engine
+
+alt no topic named normalise(query)
+  Engine -> Topic : ResearchTopic.from_query(query)
+  activate Topic
+  note right of Topic : raises InvalidInputError\nfor an empty query
+  Topic --> Engine : t
+  deactivate Topic
+else topic exists but is_subscribed is False
+  Engine -> Topic : resubscribe()
+else topic exists and is subscribed
+  note over Engine : reuse t unchanged
+end
+
+Engine -> Engine : fetch_papers(t)
+activate Engine
+
+Engine -> Arxiv : search(t.name, MAX_RESULTS)
+activate Arxiv
+note right of Arxiv : raises ArxivUnavailableError on failure.\nNothing stored changes.
+Arxiv --> Engine : papers: list[ArxivPaper]
+deactivate Arxiv
+
+loop for each p in papers
+  Engine -> Paper : normalized_title()
+  Paper --> Engine : title_key
+  Engine -> Engine : find_by_title(title_key)
+
+  alt no stored item has title_key
+    Engine -> Scorer : score(p, t.keywords)
+    activate Scorer
+    Scorer --> Engine : score
+    deactivate Scorer
+    create Item
+    Engine -> Item : new(item_id = p.arxiv_id, p, t, score)
+    note right of Item : status = DISCOVERED
+    Engine -> Scorer : is_below_threshold(score)
+    Scorer --> Engine : below
+    opt below is True
+      Engine -> Item : auto_archive()
+      note right of Item : DISCOVERED -> ARCHIVED\narchive_reason = LOW_RELEVANCE
+    end
+  else stored item i exists and p.is_newer_than(i.paper)
+    Engine -> Item : apply_new_version(p)
+    note right of Item : status, notes, queue_position,\nscore unchanged.\nnew_version_available = True
+  else stored item i exists and p is the same age or older
+    note over Engine : ignored_count += 1
+  end
+end
+
+create Summary
+Engine -> Summary : new(t.name, new, updated, ignored, auto_archived)
+deactivate Engine
+
+Engine --> Researcher : s
+deactivate Engine
+@enduml
+
+@startuml
+title Sequence diagram: UC-07 Download paper PDF
+
+actor Researcher
+participant ":TriageEngine" as Engine
+participant "i:ReadingQueueItem" as Item
+participant "t:ResearchTopic" as Topic
+participant ":ArxivGateway" as Arxiv
+participant ":PdfStore" as Store
+
+Researcher -> Engine : download_pdf(item_id, today)
+activate Engine
+
+Engine -> Engine : get_item(item_id)
+note right of Engine : raises InvalidInputError\nfor an unknown id
+
+Engine -> Item : ensure_can_download()
+activate Item
+note right of Item
+  DISCOVERED or ARCHIVED:
+    raises InvalidStateTransitionError
+  has PDF and no new version:
+    raises DuplicateDownloadError
+end note
+Item --> Engine : ok
+deactivate Item
+
+Engine -> Topic : remaining_downloads(today)
+activate Topic
+note right of Topic : read only. Returns the full limit\nwhen today != quota_date
+Topic --> Engine : remaining
+deactivate Topic
+
+alt remaining == 0
+  Engine --> Researcher : raises DownloadQuotaExceededError
+  note right of Engine : nothing is downloaded,\ncount unchanged
+else remaining > 0
+  Engine -> Arxiv : download_pdf(i.paper)
+  activate Arxiv
+  note right of Arxiv : raises ArxivUnavailableError on failure.\nStatus and count unchanged.
+  Arxiv --> Engine : content: bytes
+  deactivate Arxiv
+
+  Engine -> Store : save(i.item_id, content)
+  activate Store
+  note right of Store : overwrites the old file when\nreplacing a new version
+  Store --> Engine : pdf_path
+  deactivate Store
+
+  Engine -> Topic : record_download(today)
+  note right of Topic : downloads_today += 1
+
+  Engine -> Item : mark_downloaded(pdf_path)
+  note right of Item
+    TRIAGED -> DOWNLOADED, or
+    stays DOWNLOADED / ANNOTATED
+    and new_version_available = False
+  end note
+
+  Engine --> Researcher : done
+end
+deactivate Engine
+@enduml
+
+@startuml
+title Sequence diagram: UC-06 Remove paper from reading queue
+
+actor Researcher
+participant "Reading Queue page\n(src/ui)" as UI
+participant ":TriageEngine" as Engine
+participant "i:ReadingQueueItem" as Item
+participant ":PdfStore" as Store
+
+Researcher -> UI : untick paper
+activate UI
+
+alt i.status is DOWNLOADED or ANNOTATED
+  UI -> Researcher : warning: "The PDF and all notes will be\ndeleted. This cannot be undone."
+  Researcher -> UI : confirm or cancel
+  opt cancel
+    UI --> Researcher : checkbox stays ticked, nothing changes
+  end
+else i.status is TRIAGED
+  note over UI : no PDF or notes to lose,\nso no warning
+end
+
+UI -> Engine : remove_from_queue(item_id)
+activate Engine
+
+Engine -> Engine : get_item(item_id)
+
+Engine -> Item : remove_from_queue()
+activate Item
+note right of Item
+  not in TRIAGED, DOWNLOADED, or ANNOTATED:
+    raises InvalidStateTransitionError
+  otherwise -> DISCOVERED,
+    pdf_path = None, notes = [],
+    queue_position = None
+end note
+Item --> Engine : old_pdf_path: Optional[str]
+deactivate Item
+
+opt old_pdf_path is not None
+  Engine -> Store : delete(old_pdf_path)
+end
+
+note over Engine : topic download count is not changed (BR-11)
+
+Engine --> UI : done
+deactivate Engine
+UI --> Researcher : paper back in the feed
+deactivate UI
+@enduml
+
+@startuml
+title Sequence diagram: UC-09 Export citation
+
+actor Researcher
+participant ":TriageEngine" as Engine
+participant ":BibtexExporter" as Exporter
+participant "p:ArxivPaper" as Paper
+
+Researcher -> Engine : export_citation(item_id, citation_format)
+activate Engine
+Engine -> Engine : get_item(item_id)
+
+Engine -> Exporter : export(i.paper, citation_format)
+activate Exporter
+
+Exporter -> Paper : metadata_verified
+Paper --> Exporter : verified
+
+alt verified is False
+  Exporter -> Paper : missing_citation_fields()
+  Paper --> Exporter : missing
+  Exporter --> Engine : raises UnverifiedMetadataError(missing)
+  Engine --> Researcher : raises UnverifiedMetadataError(missing)
+else citation_format == BIBTEX
+  Exporter -> Exporter : to_bibtex(p)
+  Exporter -> Exporter : citation_key(p)
+  Exporter --> Engine : bibtex_text
+  Engine --> Researcher : bibtex_text
+else citation_format == APA
+  Exporter -> Exporter : to_apa(p)
+  Exporter --> Engine : apa_text
+  Engine --> Researcher : apa_text
+end
+
+deactivate Exporter
+deactivate Engine
+@enduml

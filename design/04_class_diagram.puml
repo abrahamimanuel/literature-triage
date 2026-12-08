@@ -1,0 +1,263 @@
+@startuml
+' Class diagram: Literature Triage & arXiv Digest Engine
+' Conventions:
+'   + public, - private (private methods become _name in Python)
+'   {static} class-level constant
+'   /name derived attribute (a read-only Python @property)
+'   All types use Python 3.11+ typing syntax.
+
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+hide empty members
+
+title Literature Triage & arXiv Digest Engine: class diagram
+
+package "src.domain" {
+
+  enum ReadingStatus {
+    DISCOVERED
+    TRIAGED
+    DOWNLOADED
+    ANNOTATED
+    ARCHIVED
+  }
+
+  enum CitationFormat {
+    BIBTEX
+    APA
+  }
+
+  enum ArchiveReason {
+    LOW_RELEVANCE
+    BY_RESEARCHER
+  }
+
+  class TriageEngine {
+    +{static} MAX_RESULTS: int = 25
+    -topics: dict[str, ResearchTopic]
+    -items: dict[str, ReadingQueueItem]
+    -scorer: RelevanceScorer
+    -exporter: BibtexExporter
+    -arxiv: ArxivGateway
+    -pdf_store: PdfStore
+    +<<create>> TriageEngine(arxiv: ArxivGateway, pdf_store: PdfStore, topics: Optional[list[ResearchTopic]] = None, items: Optional[list[ReadingQueueItem]] = None, threshold: float = 20.0)
+    +search_topic(query: str): FetchSummary
+    +refresh_topic(topic_name: str): FetchSummary
+    +update_topic_keywords(topic_name: str, keywords: list[str]): void
+    +set_topic_daily_limit(topic_name: str, limit: int): void
+    +unsubscribe_topic(topic_name: str): void
+    +add_to_queue(item_id: str): void
+    +remove_from_queue(item_id: str): void
+    +download_pdf(item_id: str, today: date): void
+    +annotate(item_id: str, text: str, now: datetime): void
+    +export_citation(item_id: str, citation_format: CitationFormat): str
+    +archive(item_id: str): void
+    +set_relevance_threshold(value: float): void
+    +get_relevance_threshold(): float
+    +get_feed(): list[ReadingQueueItem]
+    +get_reading_queue(): list[ReadingQueueItem]
+    +get_archive(): list[ReadingQueueItem]
+    +get_subscribed_topics(): list[ResearchTopic]
+    +get_all_topics(): list[ResearchTopic]
+    +get_all_items(): list[ReadingQueueItem]
+    +get_topic(topic_name: str): ResearchTopic
+    +get_item(item_id: str): ReadingQueueItem
+    -fetch_papers(topic: ResearchTopic): FetchSummary
+    -find_by_title(normalized_title: str): Optional[ReadingQueueItem]
+    -next_queue_position(): int
+  }
+
+  class ResearchTopic {
+    +{static} DEFAULT_DAILY_LIMIT: int = 10
+    +name: str
+    +keywords: list[str]
+    +daily_download_limit: int
+    +downloads_today: int
+    +quota_date: Optional[date]
+    +is_subscribed: bool
+    +<<create>> ResearchTopic(name: str, keywords: list[str], daily_download_limit: int = 10, downloads_today: int = 0, quota_date: Optional[date] = None, is_subscribed: bool = True)
+    +{static} from_query(query: str): ResearchTopic
+    +update_keywords(keywords: list[str]): void
+    +set_daily_limit(limit: int): void
+    +unsubscribe(): void
+    +resubscribe(): void
+    +remaining_downloads(today: date): int
+    +record_download(today: date): void
+  }
+
+  class ArxivPaper <<frozen>> {
+    +arxiv_id: str
+    +version: int
+    +title: str
+    +authors: list[str]
+    +abstract: str
+    +primary_category: str
+    +published: datetime
+    +updated: datetime
+    +abs_url: str
+    +pdf_url: str
+    +/metadata_verified: bool
+    +normalized_title(): str
+    +is_newer_than(other: ArxivPaper): bool
+    +missing_citation_fields(): list[str]
+  }
+
+  class ReadingQueueItem {
+    +item_id: str
+    +paper: ArxivPaper
+    +topic: ResearchTopic
+    +status: ReadingStatus
+    +relevance_score: float
+    +queue_position: Optional[int]
+    +pdf_path: Optional[str]
+    +notes: list[Note]
+    +new_version_available: bool
+    +archive_reason: Optional[ArchiveReason]
+    +<<create>> ReadingQueueItem(item_id: str, paper: ArxivPaper, topic: ResearchTopic, relevance_score: float, status: ReadingStatus = DISCOVERED, queue_position: Optional[int] = None, pdf_path: Optional[str] = None, notes: Optional[list[Note]] = None, new_version_available: bool = False, archive_reason: Optional[ArchiveReason] = None)
+    +auto_archive(): void
+    +add_to_queue(position: int): void
+    +remove_from_queue(): Optional[str]
+    +ensure_can_download(): void
+    +mark_downloaded(pdf_path: str): void
+    +add_note(note: Note): void
+    +archive(): void
+    +apply_new_version(paper: ArxivPaper): void
+    +is_in_queue(): bool
+  }
+
+  class Note <<frozen>> {
+    +text: str
+    +created_at: datetime
+  }
+
+  class RelevanceScorer {
+    +{static} TITLE_WEIGHT: float = 0.6
+    +{static} ABSTRACT_WEIGHT: float = 0.4
+    +{static} DEFAULT_THRESHOLD: float = 20.0
+    +threshold: float
+    +<<create>> RelevanceScorer(threshold: float = 20.0)
+    +score(paper: ArxivPaper, keywords: list[str]): float
+    +is_below_threshold(score: float): bool
+    +set_threshold(value: float): void
+  }
+
+  class BibtexExporter {
+    +export(paper: ArxivPaper, citation_format: CitationFormat): str
+    +to_bibtex(paper: ArxivPaper): str
+    +to_apa(paper: ArxivPaper): str
+    +citation_key(paper: ArxivPaper): str
+  }
+
+  class FetchSummary <<frozen>> {
+    +topic_name: str
+    +new_count: int
+    +updated_count: int
+    +ignored_count: int
+    +auto_archived_count: int
+  }
+
+  interface ArxivGateway <<port>> {
+    +search(query: str, max_results: int): list[ArxivPaper]
+    +download_pdf(paper: ArxivPaper): bytes
+  }
+
+  interface PdfStore <<port>> {
+    +save(item_id: str, content: bytes): str
+    +delete(pdf_path: str): void
+  }
+
+  class TriageError <<exception>>
+  class InvalidStateTransitionError <<exception>>
+  class DownloadQuotaExceededError <<exception>>
+  class DuplicateDownloadError <<exception>>
+  class UnverifiedMetadataError <<exception>> {
+    +missing_fields: list[str]
+    +<<create>> UnverifiedMetadataError(missing_fields: list[str])
+  }
+  class InvalidInputError <<exception>>
+  class ArxivUnavailableError <<exception>>
+
+  TriageError <|-- InvalidStateTransitionError
+  TriageError <|-- DownloadQuotaExceededError
+  TriageError <|-- DuplicateDownloadError
+  TriageError <|-- UnverifiedMetadataError
+  TriageError <|-- InvalidInputError
+  TriageError <|-- ArxivUnavailableError
+}
+
+package "src.infrastructure" {
+  class ArxivHttpGateway {
+    +<<create>> ArxivHttpGateway(min_interval_seconds: float = 3.0)
+  }
+  class LocalPdfStore {
+    +<<create>> LocalPdfStore(root: str = "data/pdfs")
+  }
+  class JsonStateStore {
+    +<<create>> JsonStateStore(path: str = "data/store.json")
+    +load(arxiv: ArxivGateway, pdf_store: PdfStore): TriageEngine
+    +save(engine: TriageEngine): void
+  }
+}
+
+' ---------- Associations ----------
+TriageEngine "1" o-- "*" ResearchTopic : topics
+TriageEngine "1" o-- "*" ReadingQueueItem : items
+TriageEngine "1" *-- "1" RelevanceScorer : scorer
+TriageEngine "1" *-- "1" BibtexExporter : exporter
+TriageEngine "1" --> "1" ArxivGateway : arxiv
+TriageEngine "1" --> "1" PdfStore : pdf_store
+TriageEngine ..> FetchSummary : <<creates>>
+
+ReadingQueueItem "1" --> "1" ArxivPaper : paper
+ReadingQueueItem "*" --> "1" ResearchTopic : topic
+ReadingQueueItem "1" *-- "0..*" Note : notes
+ReadingQueueItem --> ReadingStatus : status
+ReadingQueueItem --> "0..1" ArchiveReason : archive_reason
+
+RelevanceScorer ..> ArxivPaper : <<uses>>
+BibtexExporter ..> ArxivPaper : <<uses>>
+BibtexExporter ..> CitationFormat : <<uses>>
+ArxivGateway ..> ArxivPaper : <<creates>>
+
+' ---------- Exceptions raised ----------
+ReadingQueueItem ..> InvalidStateTransitionError : <<raises>>
+ReadingQueueItem ..> DuplicateDownloadError : <<raises>>
+ResearchTopic ..> DownloadQuotaExceededError : <<raises>>
+TriageEngine ..> DownloadQuotaExceededError : <<raises>>
+TriageEngine ..> InvalidInputError : <<raises>>
+ResearchTopic ..> InvalidInputError : <<raises>>
+RelevanceScorer ..> InvalidInputError : <<raises>>
+Note ..> InvalidInputError : <<raises>>
+BibtexExporter ..> UnverifiedMetadataError : <<raises>>
+ArxivGateway ..> ArxivUnavailableError : <<raises>>
+
+' ---------- Infrastructure ----------
+ArxivGateway <|.. ArxivHttpGateway
+PdfStore <|.. LocalPdfStore
+JsonStateStore ..> TriageEngine : <<loads/saves>>
+
+note right of ReadingQueueItem
+  Status changes follow 05_state_diagram.puml.
+  Any call not allowed in the current status
+  raises InvalidStateTransitionError and
+  changes nothing.
+end note
+
+note bottom of TriageEngine
+  get_topic and get_item raise InvalidInputError
+  for an unknown name or id. The optional topics,
+  items, and threshold constructor arguments let
+  JsonStateStore restore a previous session.
+  next_queue_position() returns one more than the
+  highest queue_position currently in the queue.
+end note
+
+note right of ArxivPaper
+  Frozen dataclass. Constructor arguments are
+  the fields in the order listed (all required).
+  metadata_verified is true when
+  missing_citation_fields() is empty.
+  normalized_title(): lower case, trimmed,
+  repeated spaces collapsed to one.
+end note
+@enduml

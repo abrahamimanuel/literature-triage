@@ -1,0 +1,86 @@
+@startuml
+' State machine for ReadingQueueItem.status (ReadingStatus).
+' Label format on each arrow:  method(args) [guard] / effect
+' Methods are on ReadingQueueItem unless the label says otherwise.
+
+title ReadingQueueItem lifecycle state machine
+
+hide empty description
+
+state DISCOVERED
+state TRIAGED
+state DOWNLOADED
+state ANNOTATED
+state ARCHIVED
+
+DISCOVERED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
+TRIAGED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
+DOWNLOADED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
+ANNOTATED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
+ARCHIVED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
+
+' ---------- Creation and scoring (UC-02, UC-03) ----------
+[*] --> DISCOVERED : TriageEngine.fetch_papers()\n[no stored item has the same normalized_title]\n/ relevance_score = scorer.score(paper, topic.keywords)
+
+DISCOVERED --> ARCHIVED : auto_archive()\n[relevance_score < scorer.threshold]\n/ archive_reason = LOW_RELEVANCE
+
+' ---------- Reading queue (UC-05, UC-06) ----------
+DISCOVERED --> TRIAGED : add_to_queue(position)\n/ queue_position = position
+
+TRIAGED --> DISCOVERED : remove_from_queue()\n/ queue_position = None
+
+DOWNLOADED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  return old pdf_path for deletion
+
+ANNOTATED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  return old pdf_path for deletion
+
+' ---------- Download (UC-07) ----------
+TRIAGED --> DOWNLOADED : mark_downloaded(pdf_path)\n[pdf_path is None\n & topic.remaining_downloads(today) > 0]\n/ self.pdf_path = pdf_path,\n  new_version_available = False
+
+DOWNLOADED --> DOWNLOADED : mark_downloaded(pdf_path)\n[new_version_available\n & topic.remaining_downloads(today) > 0]\n/ replace pdf_path,\n  new_version_available = False
+
+ANNOTATED --> ANNOTATED : mark_downloaded(pdf_path)\n[new_version_available\n & topic.remaining_downloads(today) > 0]\n/ replace pdf_path,\n  new_version_available = False
+
+' ---------- Annotation (UC-08) ----------
+DOWNLOADED --> ANNOTATED : add_note(note)\n/ notes.append(note)
+
+ANNOTATED --> ANNOTATED : add_note(note)\n/ notes.append(note)
+
+' ---------- Archiving (UC-10) ----------
+DOWNLOADED --> ARCHIVED : archive()\n[researcher confirmed in UI]\n/ archive_reason = BY_RESEARCHER,\n  queue_position = None
+
+ANNOTATED --> ARCHIVED : archive()\n[researcher confirmed in UI]\n/ archive_reason = BY_RESEARCHER,\n  queue_position = None
+
+note right of ARCHIVED
+  Final status. No transition leaves ARCHIVED.
+  The PDF and notes are kept, and the
+  citation can still be exported.
+end note
+
+note as Guards
+  <b>Download checks</b> (ensure_can_download, BR-12)
+  TRIAGED with no PDF: allowed.
+  DOWNLOADED or ANNOTATED with new_version_available: allowed.
+  DOWNLOADED or ANNOTATED without the flag: DuplicateDownloadError.
+  DISCOVERED or ARCHIVED: InvalidStateTransitionError.
+  The topic quota is checked next by ResearchTopic.record_download(today),
+  which raises DownloadQuotaExceededError (BR-10).
+
+  <b>Illegal transitions</b> (BR-18)
+  Any other call raises InvalidStateTransitionError and leaves the item
+  unchanged, for example:
+  add_to_queue() while TRIAGED, DOWNLOADED, ANNOTATED, or ARCHIVED
+  remove_from_queue() while DISCOVERED or ARCHIVED
+  add_note() while DISCOVERED, TRIAGED, or ARCHIVED
+  archive() while DISCOVERED, TRIAGED, or ARCHIVED
+  auto_archive() in any status other than DISCOVERED
+
+  <b>Citation export</b> (BR-16)
+  Export is not a transition. It is allowed in every status,
+  but only when paper.metadata_verified is true. Otherwise it
+  raises UnverifiedMetadataError.
+
+  <b>UI confirmation</b> (BR-09, BR-14)
+  The [researcher confirmed ...] guards are checked by the UI
+  before it calls the engine. The domain does not ask again.
+end note
+@enduml
