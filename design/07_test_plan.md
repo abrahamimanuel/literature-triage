@@ -5,7 +5,7 @@
 All tests import only from `src/domain/`. They never touch the network or the disk. The two ports are replaced by fakes defined in `tests/fakes.py`:
 
 * `FakeArxivGateway`: `search()` returns whatever list is stored in its `results` attribute, whatever the query, and adds one to `search_calls`. `download_pdf()` returns `b"PDF:" + arxiv_id + "v" + version` and adds one to `download_calls`. Setting `fail_search` or `fail_download` to `True` makes that method raise `ArxivUnavailableError`.
-* `InMemoryPdfStore`: keeps files in a `files: dict[str, bytes]`. `save(item_id, content)` stores the bytes under `"mem/{item_id}.pdf"` and returns that path. `delete(path)` removes the entry.
+* `InMemoryPdfStore`: keeps files in a `files: dict[str, bytes]`. `save(item_id, content)` stores the bytes under `"mem/{item_id}.pdf"` and returns that path. `delete(path)` removes the entry. Setting `fail_delete` to `True` makes `delete` raise `PermissionError` and keep the entry.
 
 Fixed dates: `D1 = date(2026, 12, 1)`, `D2 = date(2026, 12, 2)`, `NOW = datetime(2026, 12, 1, 9, 0)`.
 
@@ -152,6 +152,12 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | TC-52 | `UC-10` main, BR-14, `05_state_diagram` `DOWNLOADED -> ARCHIVED` | Item A is `DOWNLOADED` on D1. A refresh returns `P_GNN_V2`, so `new_version_available == True`. | `archive(A)` | A is `ARCHIVED` with `new_version_available == False`. `pdf_path` is kept and the file is still in the store. |
 | TC-53 | `UC-09`, BR-17, `BibtexExporter.citation_key` | Paper Z is `P_ADAM` with `authors = ["José Müller"]`, `title = "Über-Graphs for Learning"`, and `published = datetime(2026, 1, 15)`. | `BibtexExporter().citation_key(Z)` and `BibtexExporter().citation_key(P_ADAM)` | Returns `"muller2026ubergraphs"` for Z and `"kingma2014adam"` for `P_ADAM`. |
 
+### A PDF that cannot be deleted
+
+| Test ID | UML source | Setup (Given) | Action (When) | Expected outcome (Then) |
+| :--- | :--- | :--- | :--- | :--- |
+| TC-54 | `UC-06` ext 4b, BR-09 | Item A is `ANNOTATED` with one note, PDF downloaded on D1, `queue_position == 1`. `pdf_store.fail_delete = True`. | `remove_from_queue(A)` | Raises `PermissionError`. A stays `ANNOTATED` with its one note, `queue_position == 1`, and `pdf_path == "mem/2612.00001.pdf"`. The file is still in the store. A is in `get_reading_queue()`, not in `get_feed()`. |
+
 ## 3. Coverage
 
 ### Business rules
@@ -166,7 +172,7 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | BR-06 Auto-archive threshold | TC-14, TC-15, TC-16 |
 | BR-07 Manual queue entry | TC-19 |
 | BR-08 Queue order | TC-19, TC-21 |
-| BR-09 Queue removal | TC-21, TC-22, TC-23 |
+| BR-09 Queue removal | TC-21, TC-22, TC-23, TC-54 |
 | BR-10 Daily download quota | TC-29, TC-30, TC-32 |
 | BR-11 No refund | TC-22 |
 | BR-12 No duplicate download | TC-26, TC-27, TC-47 |

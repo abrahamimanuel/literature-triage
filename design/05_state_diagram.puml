@@ -29,9 +29,9 @@ DISCOVERED --> TRIAGED : add_to_queue(position)\n/ queue_position = position
 
 TRIAGED --> DISCOVERED : remove_from_queue()\n/ queue_position = None,\n  new_version_available = False
 
-DOWNLOADED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  new_version_available = False,\n  return old pdf_path for deletion
+DOWNLOADED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  new_version_available = False,\n  return old pdf_path
 
-ANNOTATED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  new_version_available = False,\n  return old pdf_path for deletion
+ANNOTATED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  new_version_available = False,\n  return old pdf_path
 
 ' ---------- Download (UC-07) ----------
 TRIAGED --> DOWNLOADED : mark_downloaded(pdf_path)\n[pdf_path is None\n & topic.remaining_downloads(today) > 0]\n/ self.pdf_path = pdf_path,\n  new_version_available = False
@@ -82,6 +82,10 @@ note as Guards
   Export is not a transition. It is allowed in every status,
   but only when paper.metadata_verified is true. Otherwise it
   raises UnverifiedMetadataError.
+
+  <b>PDF deletion</b> (BR-09)
+  TriageEngine.remove_from_queue deletes the PDF before it calls
+  remove_from_queue(), so a failed delete leaves the item unchanged.
 
   <b>UI confirmation</b> (BR-09, BR-14)
   The [researcher confirmed ...] guards are checked by the UI

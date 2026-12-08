@@ -159,21 +159,25 @@ activate Engine
 
 Engine -> Engine : get_item(item_id)
 
+Engine -> Item : is_in_queue()
+Item --> Engine : in_queue
+note right of Engine : in_queue is False:\nraises InvalidStateTransitionError.\nNothing changes.
+
+opt i.pdf_path is not None
+  Engine -> Store : delete(i.pdf_path)
+  note right of Store : raises OSError if the file cannot be\ndeleted (for example, it is open in\nanother program). The error propagates\nand the item has not changed.
+end
+
 Engine -> Item : remove_from_queue()
 activate Item
 note right of Item
-  not in TRIAGED, DOWNLOADED, or ANNOTATED:
-    raises InvalidStateTransitionError
-  otherwise -> DISCOVERED,
+  -> DISCOVERED,
     pdf_path = None, notes = [],
-    queue_position = None
+    queue_position = None,
+    new_version_available = False
 end note
 Item --> Engine : old_pdf_path: Optional[str]
 deactivate Item
-
-opt old_pdf_path is not None
-  Engine -> Store : delete(old_pdf_path)
-end
 
 note over Engine : topic download count is not changed (BR-11)
 

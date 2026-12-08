@@ -95,7 +95,7 @@ BR-07 Manual queue entry. A paper enters the reading queue only when the researc
 
 BR-08 Queue order. The reading queue lists items in the order the researcher added them, oldest first. Relevance score does not affect the order. If the researcher unticks an item and ticks it again, it goes to the end of the queue.
 
-BR-09 Queue removal. Unticking a paper in `TRIAGED`, `DOWNLOADED`, or `ANNOTATED` sends it back to `DISCOVERED`, permanently deletes its downloaded PDF and all of its notes, and clears its New Version Available flag. Before unticking a `DOWNLOADED` or `ANNOTATED` item, the interface warns the researcher that the deletion cannot be undone and asks them to confirm.
+BR-09 Queue removal. Unticking a paper in `TRIAGED`, `DOWNLOADED`, or `ANNOTATED` sends it back to `DISCOVERED`, permanently deletes its downloaded PDF and all of its notes, and clears its New Version Available flag. Before unticking a `DOWNLOADED` or `ANNOTATED` item, the interface warns the researcher that the deletion cannot be undone and asks them to confirm. The system deletes the PDF file before it changes the item. If the file cannot be deleted (for example, because it is open in another program), the error is reported and the item does not change.
 
 ### Downloading
 

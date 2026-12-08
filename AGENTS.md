@@ -35,9 +35,9 @@ Code in `src/domain/` must not do network calls, file reads or writes, or UI wor
 
 * `ArxivHttpGateway` calls `https://export.arxiv.org/api/query` with `httpx` and waits at least `min_interval_seconds` between requests. Any network, HTTP, or parsing error becomes `ArxivUnavailableError`.
   * `search` sends the query words as `all:word1 AND all:word2 ...`, asks for `max_results`, and sorts by `submittedDate`, newest first.
-  * The Atom feed is parsed with the standard library. An entry `id` of `http://arxiv.org/abs/1412.6980v9` gives `arxiv_id = "1412.6980"` and `version = 9`. `abs_url` is `https://arxiv.org/abs/{arxiv_id}`. `pdf_url` is the link with `title="pdf"`. `primary_category` comes from `arxiv:primary_category`. Whitespace in titles and abstracts is collapsed to single spaces.
+  * The Atom feed is parsed with the standard library. An entry `id` of `http://arxiv.org/abs/1412.6980v9` gives `arxiv_id = "1412.6980"` and `version = 9`. An old-style `id` of `http://arxiv.org/abs/hep-th/9901001v2` gives `arxiv_id = "hep-th/9901001"` and `version = 2`. `abs_url` is `https://arxiv.org/abs/{arxiv_id}`. `pdf_url` is the link with `title="pdf"`. `primary_category` comes from `arxiv:primary_category`. Whitespace in titles and abstracts is collapsed to single spaces.
   * `download_pdf` fetches `pdf_url` and follows redirects.
-* `LocalPdfStore`: saves PDFs as `data/pdfs/{item_id}.pdf`. Deleting a file that is already gone is not an error.
+* `LocalPdfStore`: saves PDFs as `data/pdfs/{item_id}.pdf`, with any `/` in the item id replaced by `_` (so `hep-th/9901001` becomes `data/pdfs/hep-th_9901001.pdf`). Deleting a file that is already gone is not an error.
 * `JsonStateStore`: saves topics, items, and the threshold to `data/store.json` by writing a temporary file and renaming it, and rebuilds a `TriageEngine` from that file at startup.
 
 ### 6. UI autonomy and decoupling
@@ -57,7 +57,7 @@ Every domain class, public method, and test function has a docstring that names 
 
 ### 8. Test isolation
 
-`tests/` imports only from `src/domain/` and from `tests/fakes.py`, which holds `FakeArxivGateway` and `InMemoryPdfStore` exactly as described in `design/07_test_plan.md`. Write one test function for each test case TC-01 to TC-53, named `test_tc01_...` to `test_tc53_...`, using the fixture papers and dates from the test plan. Tests reach a status only through public engine methods.
+`tests/` imports only from `src/domain/` and from `tests/fakes.py`, which holds `FakeArxivGateway` and `InMemoryPdfStore` exactly as described in `design/07_test_plan.md`. Write one test function for each test case TC-01 to TC-54, named `test_tc01_...` to `test_tc54_...`, using the fixture papers and dates from the test plan. Tests reach a status only through public engine methods.
 
 ### 9. Writing style
 
@@ -93,7 +93,7 @@ src/ui/
   main.py            NiceGUI entry point
 tests/
   fakes.py           FakeArxivGateway, InMemoryPdfStore
-  test_*.py          TC-01 to TC-53
+  test_*.py          TC-01 to TC-54
 ```
 
 ## Commands

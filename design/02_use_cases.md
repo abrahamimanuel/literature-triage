@@ -175,6 +175,7 @@ Extensions:
 * 2a. The item is `TRIAGED`: There is no PDF or note to lose, so the interface skips the warning. The flow continues at step 4.
 * 3a. Researcher cancels: Nothing changes, and the checkbox stays ticked.
 * 4a. The item is not in `TRIAGED`, `DOWNLOADED`, or `ANNOTATED`: System raises `InvalidStateTransitionError`. The item does not change.
+* 4b. The PDF file cannot be deleted, for example because it is open in another program: System lets the file error through. The item keeps its status, PDF, notes, and queue position, and the interface shows the error.
 
 ### UC-07: Download paper PDF
 

@@ -39,6 +39,7 @@ Notes:
 * In `download_pdf`, the engine runs every check before it changes anything: item checks, then the topic quota, then the arXiv download, then saving the file. Only after all of these succeed does it record the download on the topic and the item (BR-20). If `topic.remaining_downloads(today)` is 0, the engine raises `DownloadQuotaExceededError` before contacting arXiv.
 * A new item's `item_id` is the arXiv ID of the first version fetched. It never changes, even when a newer paper with the same title but a different arXiv ID replaces it. After that, `item.paper.arxiv_id` and `item_id` differ, and that is expected (BR-04).
 * If `pdf_store.save` raises (for example, the disk is full), `download_pdf` lets the error propagate unchanged. Nothing has been recorded on the topic or the item at that point, so no state changes.
+* `remove_from_queue(item_id)` works in this order: if `item.is_in_queue()` is false it raises `InvalidStateTransitionError`; if `item.pdf_path` is not `None` it calls `pdf_store.delete(item.pdf_path)`; only then does it call `item.remove_from_queue()`. If `pdf_store.delete` raises, the error propagates unchanged and the item has not been touched (BR-09).
 * Methods that depend on the date take it as a parameter (`today`, `now`), so tests can control time.
 * A newly ticked item gets a queue position one higher than the highest position currently in the queue, so it always lands at the end (BR-08). The engine works this out from the items each time it is needed.
 * Every method that takes a `topic_name` normalises it the same way as `ResearchTopic.from_query` before looking it up.
@@ -89,7 +90,7 @@ Notes:
 
 * Any method called in a status that does not allow it raises `InvalidStateTransitionError` and changes nothing (BR-18).
 * `ensure_can_download()` raises `DuplicateDownloadError` when the item already has a PDF and `new_version_available` is false (BR-12).
-* `remove_from_queue()` clears `pdf_path`, `notes`, `queue_position`, and `new_version_available`, then returns the path of the PDF it dropped, so the engine can ask `PdfStore` to delete the file (BR-09).
+* `remove_from_queue()` clears `pdf_path`, `notes`, `queue_position`, and `new_version_available`, then returns the path of the PDF it dropped (BR-09). The engine deletes that file before calling this method, so a failed delete leaves the item unchanged.
 * `apply_new_version(paper)` replaces `paper` and sets `new_version_available` to true, except in `ARCHIVED`, where it replaces `paper` and leaves the flag false. It never changes `status`, `notes`, `queue_position`, `topic`, or `relevance_score` (BR-04).
 * `mark_downloaded(pdf_path)` always sets `new_version_available` to false, because the stored PDF is now the latest version.
 * `archive()` sets `archive_reason` to `BY_RESEARCHER`, `queue_position` to `None`, and `new_version_available` to false. It keeps `pdf_path` and `notes` (BR-14).
@@ -184,6 +185,6 @@ These classes are not domain classes, so they have no CRC card. They are listed 
 | Class | Layer | Role |
 | :--- | :--- | :--- |
 | `ArxivHttpGateway` | `src/infrastructure/` | Implements `ArxivGateway` with `httpx` against the arXiv API, waiting at least 3 seconds between requests |
-| `LocalPdfStore` | `src/infrastructure/` | Implements `PdfStore` with files under `data/pdfs/` |
+| `LocalPdfStore` | `src/infrastructure/` | Implements `PdfStore` with files under `data/pdfs/`, named after the item id with any `/` replaced by `_` |
 | `JsonStateStore` | `src/infrastructure/` | Loads the engine's topics, items, and threshold from `data/store.json` at startup and saves them after every change, writing to a temporary file first and then renaming it |
 | NiceGUI pages | `src/ui/` | Call `TriageEngine` methods and show the results. They hold no business rules. |
