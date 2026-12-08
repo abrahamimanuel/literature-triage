@@ -5,7 +5,7 @@ from datetime import date, datetime
 from typing import Optional
 
 from .enums import CitationFormat, ReadingStatus
-from .exceptions import DownloadQuotaExceededError, InvalidInputError
+from .exceptions import DownloadQuotaExceededError, InvalidInputError, InvalidStateTransitionError
 from .exporter import BibtexExporter
 from .item import Note, ReadingQueueItem
 from .paper import ArxivPaper
@@ -97,9 +97,11 @@ class TriageEngine:
     def remove_from_queue(self, item_id: str) -> None:
         """Untick a paper and delete its PDF. Implements UC-06."""
         item = self.get_item(item_id)
-        old_pdf_path = item.remove_from_queue()
-        if old_pdf_path is not None:
-            self._pdf_store.delete(old_pdf_path)
+        if not item.is_in_queue():
+            raise InvalidStateTransitionError("This paper is not in the reading queue.")
+        if item.pdf_path is not None:
+            self._pdf_store.delete(item.pdf_path)
+        item.remove_from_queue()
 
     def download_pdf(self, item_id: str, today: date) -> None:
         """Download a queued paper's PDF within the topic's daily limit. Implements UC-07."""

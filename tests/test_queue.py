@@ -1,4 +1,4 @@
-"""Acceptance tests for the reading queue (TC-19 to TC-24)."""
+"""Acceptance tests for the reading queue (TC-19 to TC-24, TC-54)."""
 
 import pytest
 
@@ -92,3 +92,24 @@ def test_tc24_cannot_remove_discovered(gateway, pdf_store, p_gnn_v1):
     assert a.status is ReadingStatus.DISCOVERED
     assert a.queue_position is None
     assert a.pdf_path is None
+
+
+def test_tc54_failed_delete_leaves_item_unchanged(gateway, pdf_store, p_gnn_v1, d1, now):
+    """Verifies TC-54: a failed PDF delete leaves the item untouched."""
+    gateway.results = [p_gnn_v1]
+    engine = TriageEngine(gateway, pdf_store)
+    engine.search_topic("Graph Neural Network")
+    engine.add_to_queue("2612.00001")
+    engine.download_pdf("2612.00001", d1)
+    engine.annotate("2612.00001", "A note.", now)
+    pdf_store.fail_delete = True
+    with pytest.raises(PermissionError):
+        engine.remove_from_queue("2612.00001")
+    a = engine.get_item("2612.00001")
+    assert a.status is ReadingStatus.ANNOTATED
+    assert len(a.notes) == 1
+    assert a.queue_position == 1
+    assert a.pdf_path == "mem/2612.00001.pdf"
+    assert "mem/2612.00001.pdf" in pdf_store.files
+    assert a in engine.get_reading_queue()
+    assert a not in engine.get_feed()

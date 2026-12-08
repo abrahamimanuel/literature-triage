@@ -31,6 +31,7 @@ class InMemoryPdfStore(PdfStore):
 
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
+        self.fail_delete = False
 
     def save(self, item_id: str, content: bytes) -> str:
         path = f"mem/{item_id}.pdf"
@@ -38,4 +39,6 @@ class InMemoryPdfStore(PdfStore):
         return path
 
     def delete(self, pdf_path: str) -> None:
+        if self.fail_delete:
+            raise PermissionError(f"Cannot delete '{pdf_path}'.")
         self.files.pop(pdf_path, None)
