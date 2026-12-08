@@ -17,7 +17,7 @@ DISCOVERED : apply_new_version(paper) / paper = paper,\n  new_version_available 
 TRIAGED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
 DOWNLOADED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
 ANNOTATED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
-ARCHIVED : apply_new_version(paper) / paper = paper,\n  new_version_available = True
+ARCHIVED : apply_new_version(paper) / paper = paper\n  (flag stays False: no download is possible)
 
 ' ---------- Creation and scoring (UC-02, UC-03) ----------
 [*] --> DISCOVERED : TriageEngine.fetch_papers()\n[no stored item has the same normalized_title]\n/ relevance_score = scorer.score(paper, topic.keywords)
@@ -64,6 +64,10 @@ note as Guards
   DISCOVERED or ARCHIVED: InvalidStateTransitionError.
   The topic quota is checked next by ResearchTopic.record_download(today),
   which raises DownloadQuotaExceededError (BR-10).
+  The topic.remaining_downloads(today) part of the mark_downloaded guards
+  is checked by TriageEngine.download_pdf before it calls mark_downloaded.
+  mark_downloaded itself checks only status, pdf_path, and
+  new_version_available, because the item has no date or quota.
 
   <b>Illegal transitions</b> (BR-18)
   Any other call raises InvalidStateTransitionError and leaves the item

@@ -118,6 +118,19 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | Test ID | UML source | Setup (Given) | Action (When) | Expected outcome (Then) |
 | :--- | :--- | :--- | :--- | :--- |
 | TC-44 | BR-19 | Default engine | `get_item("9999.99999")` and `get_topic("no such topic")` | Both raise `InvalidInputError`. |
+| TC-45 | `UC-04`, BR-19 | Default topic with limit 10, then unsubscribed | Call `refresh_topic(...)`, `update_topic_keywords(..., ["gnn"])`, `set_topic_daily_limit(..., 5)`, and `unsubscribe_topic(...)` one at a time | Each raises `InvalidInputError`. `search_calls` stays 1 (only the setup search). Keywords stay `["graph", "neural", "network"]` and the limit stays 10. |
+
+### Newer version of an archived paper
+
+| Test ID | UML source | Setup (Given) | Action (When) | Expected outcome (Then) |
+| :--- | :--- | :--- | :--- | :--- |
+| TC-46 | `UC-02` ext 2a, BR-04, `05_state_diagram` internal transition in `ARCHIVED` | Item A from `P_GNN_V1` is `DOWNLOADED`, then archived by the researcher. Gateway now returns `[P_GNN_V2]`. | `refresh_topic("graph neural network")` | Summary has `updated_count == 1`. `A.paper.version == 2`. `A.new_version_available == False`. A stays `ARCHIVED`. |
+
+### Re-downloading a new version without notes
+
+| Test ID | UML source | Setup (Given) | Action (When) | Expected outcome (Then) |
+| :--- | :--- | :--- | :--- | :--- |
+| TC-47 | `UC-07` ext 2b, BR-12, `05_state_diagram` `DOWNLOADED -> DOWNLOADED` | Item A is `DOWNLOADED` on D1 (no notes). A refresh returns `P_GNN_V2`, so `new_version_available == True`. | `download_pdf(A, D1)` | A stays `DOWNLOADED` and `new_version_available == False`. The store holds `b"PDF:2612.00001v2"` at `mem/2612.00001.pdf`. `remaining_downloads(D1) == 8`. |
 
 ## 3. Coverage
 
@@ -128,7 +141,7 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | BR-01 Auto-subscription | TC-01, TC-03, TC-04 |
 | BR-02 Topic deletion | TC-06, TC-32 |
 | BR-03 Duplicate by title | TC-09 |
-| BR-04 Latest version wins | TC-10, TC-11 |
+| BR-04 Latest version wins | TC-10, TC-11, TC-46 |
 | BR-05 Relevance score | TC-01, TC-13, TC-18 |
 | BR-06 Auto-archive threshold | TC-14, TC-15, TC-16 |
 | BR-07 Manual queue entry | TC-19 |
@@ -136,14 +149,14 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | BR-09 Queue removal | TC-21, TC-22, TC-23 |
 | BR-10 Daily download quota | TC-29, TC-30, TC-32 |
 | BR-11 No refund | TC-22 |
-| BR-12 No duplicate download | TC-26, TC-27 |
+| BR-12 No duplicate download | TC-26, TC-27, TC-47 |
 | BR-13 Annotation | TC-33 |
 | BR-14 Archiving | TC-39, TC-40, TC-41, TC-43 |
 | BR-15 Automatic metadata verification | TC-12 |
 | BR-16 Export guard | TC-38, TC-39 |
 | BR-17 Citation formats | TC-36, TC-37 |
 | BR-18 Illegal transitions | TC-20, TC-24, TC-28, TC-35, TC-42, TC-43 |
-| BR-19 Input validation | TC-02, TC-07, TC-08, TC-17, TC-34, TC-44 |
+| BR-19 Input validation | TC-02, TC-07, TC-08, TC-17, TC-34, TC-44, TC-45 |
 | BR-20 arXiv failures | TC-05, TC-31 |
 
 ### State transitions (`05_state_diagram.puml`)
@@ -158,11 +171,12 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | `ANNOTATED -> DISCOVERED` | TC-22 |
 | `TRIAGED -> DOWNLOADED` | TC-25 |
 | `ANNOTATED -> ANNOTATED` (mark_downloaded, new version) | TC-27 |
+| `DOWNLOADED -> DOWNLOADED` (mark_downloaded, new version) | TC-47 |
 | `DOWNLOADED -> ANNOTATED` | TC-33 |
 | `ANNOTATED -> ANNOTATED` (add_note) | TC-33 |
 | `DOWNLOADED -> ARCHIVED` | TC-40 |
 | `ANNOTATED -> ARCHIVED` | TC-41 |
-| `apply_new_version` (internal, any status) | TC-10, TC-27 |
+| `apply_new_version` (internal, sets the flag) | TC-10, TC-27 |
+| `apply_new_version` (internal in `ARCHIVED`, no flag) | TC-46 |
 | Illegal calls | TC-20, TC-24, TC-26, TC-28, TC-35, TC-42, TC-43 |
 
-`DOWNLOADED -> DOWNLOADED` (re-download of a new version) follows the same code path as TC-27 and has no separate test.

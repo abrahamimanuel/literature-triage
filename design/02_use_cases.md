@@ -65,7 +65,7 @@ UC07 --> Arxiv
 Main success scenario:
 
 1. Researcher enters a search query, for example "graph neural network".
-2. System normalises the query (lower case, trimmed, repeated spaces collapsed) and looks for a topic with that name. None exists, so the system creates a `ResearchTopic` whose name is the normalised query, whose keywords are the words of the normalised query, and whose daily download limit is 10. The system adds it to the subscription list.
+2. System normalises the query (lower case, trimmed, any run of whitespace collapsed to one space) and looks for a topic with that name. None exists, so the system creates a `ResearchTopic` whose name is the normalised query, whose keywords are the words of the normalised query, and whose daily download limit is 10. The system adds it to the subscription list.
 3. System fetches and deduplicates papers for the topic (includes `UC-02`).
 4. System shows the topic's `DISCOVERED` papers in the feed, highest relevance score first.
 
@@ -94,7 +94,7 @@ Main success scenario:
 Extensions:
 
 * 1a. arXiv cannot be reached or returns an error: System raises `ArxivUnavailableError`. No stored item changes.
-* 2a. A stored item has the same normalised title, and the fetched paper has a later arXiv `updated` timestamp: System replaces the item's paper metadata with the fetched version, checks the citation fields again, and flags the item New Version Available. The item keeps its status, notes, queue position, topic, and relevance score. The flow continues with the next paper.
+* 2a. A stored item has the same normalised title, and the fetched paper has a later arXiv `updated` timestamp: System replaces the item's paper metadata with the fetched version, checks the citation fields again, and flags the item New Version Available, unless the item is `ARCHIVED`. The item keeps its status, notes, queue position, topic, and relevance score. The flow continues with the next paper.
 * 2b. A stored item has the same normalised title, and the fetched paper is the same age or older: System ignores the fetched paper. The flow continues with the next paper.
 * 3a. One or more citation fields are missing or invalid: System still creates the item, but leaves `metadata_verified` false. The item can move through the reading pipeline, but its citation cannot be exported (`UC-09`).
 

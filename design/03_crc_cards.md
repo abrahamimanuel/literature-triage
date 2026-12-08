@@ -51,8 +51,8 @@ Notes:
 
 Notes:
 
-* `from_query` normalises the query (lower case, trimmed, repeated spaces collapsed to one) and uses it as `name`. The keywords are `name.split(" ")` (BR-01).
-* `update_keywords` lower-cases and trims each keyword and drops blank ones. If nothing is left, it raises `InvalidInputError`.
+* `from_query` normalises the query (lower case, trimmed, any run of whitespace collapsed to one space) and uses it as `name`. The keywords are the words of `name` in order, with repeats removed (BR-01).
+* `update_keywords` lower-cases and trims each keyword, drops blank ones, and removes repeats while keeping the first occurrence's position. If nothing is left, it raises `InvalidInputError`.
 * `update_keywords`, `set_daily_limit`, and `from_query` raise `InvalidInputError` for an empty keyword list, a limit below 1, or an empty query (BR-19).
 * `remaining_downloads(today)` does not change anything. It returns `daily_download_limit` when `quota_date` is not `today`, and otherwise `max(0, daily_download_limit - downloads_today)`.
 * `record_download(today)` first starts a new count if `quota_date` is not `today` (sets `downloads_today = 0` and `quota_date = today`). It then raises `DownloadQuotaExceededError` if no downloads are left (BR-10), or adds one to `downloads_today`.
@@ -88,7 +88,7 @@ Notes:
 * Any method called in a status that does not allow it raises `InvalidStateTransitionError` and changes nothing (BR-18).
 * `ensure_can_download()` raises `DuplicateDownloadError` when the item already has a PDF and `new_version_available` is false (BR-12).
 * `remove_from_queue()` returns the path of the PDF it dropped, so the engine can ask `PdfStore` to delete the file (BR-09).
-* `apply_new_version(paper)` does not change `status`, `notes`, `queue_position`, `topic`, or `relevance_score` (BR-04).
+* `apply_new_version(paper)` replaces `paper` and sets `new_version_available` to true, except in `ARCHIVED`, where it replaces `paper` and leaves the flag false. It never changes `status`, `notes`, `queue_position`, `topic`, or `relevance_score` (BR-04).
 * `mark_downloaded(pdf_path)` always sets `new_version_available` to false, because the stored PDF is now the latest version.
 * `ensure_can_download()` checks the status first. `DISCOVERED` or `ARCHIVED` raises `InvalidStateTransitionError` even if a PDF exists.
 
@@ -98,6 +98,10 @@ Notes:
 | :--- | :--- | :--- |
 | `text: str`<br>`created_at: datetime` | Rejects empty text when created (`UC-08`) | None |
 
+Notes:
+
+* The constructor raises `InvalidInputError` when `text` is empty or contains only whitespace (BR-19). Otherwise it stores `text` exactly as given.
+
 ### Class: `RelevanceScorer` (domain service)
 
 | Knows | Does | Collaborators |
@@ -106,7 +110,7 @@ Notes:
 
 Notes:
 
-* `score` returns `100 × (0.6 × title_coverage + 0.4 × abstract_coverage)`, where coverage is the fraction of keywords found in that field, ignoring case. A keyword is found if it appears anywhere in the text. The result is rounded to 2 decimal places (BR-05).
+* `score` returns `100 × (0.6 × title_coverage + 0.4 × abstract_coverage)`, where coverage is the fraction of keywords found in that field, ignoring case. A keyword is found when `keyword.lower() in text.lower()`, a plain substring check. The result is `round(value, 2)` (BR-05).
 * A score equal to the threshold is not below it, so the paper stays `DISCOVERED` (BR-06).
 * `set_threshold` raises `InvalidInputError` for a value outside 0 to 100 (BR-19).
 
@@ -119,8 +123,9 @@ Notes:
 Notes:
 
 * `export` raises `UnverifiedMetadataError`, listing `paper.missing_citation_fields()`, when `paper.metadata_verified` is false (BR-16).
-* Author names arrive as "Given Middle Last" (for example "Diederik P. Kingma"). The last word is the last name.
-* BibTeX: the output matches the layout of the `UC-09` example exactly, with field names padded so the `=` signs line up, a closing `}` on its own line, and no trailing newline. Authors are written "Last, Given Middle" and joined with " and ". The year is `published.year`. `url` is `abs_url`.
+* Author names arrive as "Given Middle Last" (for example "Diederik P. Kingma"). The last space-separated word is the last name and every earlier word is a given name. A hyphenated surname such as "Smith-Jones" stays one word. Multi-word surnames such as "van der Berg" are not detected, so "Anna van der Berg" becomes last name "Berg". This is a known simplification.
+* An APA initial is the first character of a given-name word followed by a period, so "Diederik P." gives "D. P." and "Jean-Luc" gives "J.".
+* BibTeX: the output matches the `UC-09` example exactly. The first line is `@misc{<citation_key>,`. Then come the fields `title`, `author`, `year`, `eprint`, `archivePrefix`, `primaryClass`, `url`, in that order, one per line, each written as two spaces, the field name left-aligned in 13 characters (the length of `archivePrefix`), ` = {`, the value, and `}`. Every field line except the last ends with a comma. The last line is `}` on its own, with no trailing newline. Authors are written "Last, Given Middle" and joined with " and ". The year is `published.year`. `url` is `abs_url`.
 * `citation_key(paper)`: the first author's last name, then `published.year`, then the first word of the title, all lower case with non-letters removed. Example: `kingma2014adam`.
 * APA: `{authors} ({year}). {title} (arXiv:{arxiv_id}). arXiv. https://doi.org/10.48550/arXiv.{arxiv_id}`. Each author is written "Last, G. M." using initials of the given names. One author is written alone. Two authors are joined with ", & ". Three to twenty authors are separated by ", " with ", & " before the last. With more than twenty, the first nineteen are listed, then ", . . . ", then the last author. The title is kept exactly as arXiv gives it.
 

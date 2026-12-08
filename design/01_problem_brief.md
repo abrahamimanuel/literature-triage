@@ -56,17 +56,18 @@ Each fetched paper is wrapped in a `ReadingQueueItem`. The item's `ReadingStatus
 
 ### Topics and fetching
 
-BR-01 Auto-subscription. When the researcher searches a topic, the system adds it to the subscription list as a `ResearchTopic`. The topic's name is the query in lower case, trimmed, with repeated spaces collapsed, so "Graph  Neural Network " and "graph neural network" are the same topic. Searching a topic that is already subscribed reuses the existing one. Searching a topic the researcher deleted earlier subscribes it again with its previous keywords and limit. The topic's keywords start as the lower-case words of the search query, and the researcher can edit them later.
+BR-01 Auto-subscription. When the researcher searches a topic, the system adds it to the subscription list as a `ResearchTopic`. The topic's name is the query in lower case, trimmed, with any run of whitespace collapsed to one space, so "Graph  Neural Network " and "graph neural network" are the same topic. Searching a topic that is already subscribed reuses the existing one. Searching a topic the researcher deleted earlier subscribes it again with its previous keywords and limit. The topic's keywords start as the distinct lower-case words of the search query, and the researcher can edit them later.
 
 BR-02 Topic deletion. The researcher can delete a subscribed topic at any time. This removes the topic from the subscription list only. Papers already fetched under that topic stay in the system and keep their link to it, so downloading them still counts against that topic's daily limit (BR-10).
 
 ### Deduplication
 
-BR-03 Duplicate by title. Two papers are duplicates when their titles match after normalisation. Normalisation ignores letter case, trims leading and trailing spaces, and collapses repeated spaces into one. Punctuation is compared as is. Different arXiv versions of a paper with the same title count as duplicates.
+BR-03 Duplicate by title. Two papers are duplicates when their titles match after normalisation. Normalisation ignores letter case, trims leading and trailing whitespace, and collapses any run of whitespace (spaces, tabs, line breaks) into one space. Punctuation is compared as is. Different arXiv versions of a paper with the same title count as duplicates.
 
 BR-04 Latest version wins. When a fetched paper duplicates a stored one, the system compares their arXiv `updated` timestamps.
 
 * If the fetched paper is newer, the system replaces the stored item's paper metadata with it and flags the item New Version Available. The item keeps its `ReadingStatus`, notes, queue position, and relevance score. The system does not score the new version again.
+* An `ARCHIVED` item also gets the newer metadata, so its citation stays current, but it is not flagged. Archived items cannot be downloaded again, so the flag would have nothing to offer.
 * If the fetched paper is the same age or older, the system ignores it.
 
 The system never creates a second `ReadingQueueItem` for the same title.
@@ -77,7 +78,7 @@ BR-05 Relevance score. Each newly fetched paper gets a score from 0 to 100 again
 
 `score = 100 × (0.6 × title_coverage + 0.4 × abstract_coverage)`
 
-`title_coverage` is the fraction of the topic's keywords that appear in the paper's title, ignoring case. `abstract_coverage` is the same fraction for the abstract. A keyword counts as found if it appears anywhere in the text, so "network" also matches "networks". The score is rounded to 2 decimal places.
+`title_coverage` is the fraction of the topic's keywords that appear in the paper's title, ignoring case. `abstract_coverage` is the same fraction for the abstract. A keyword counts as found if it appears anywhere in the text as a plain case-insensitive substring. So "network" also matches "networks", and "graph" also matches "paragraph". This is a deliberate simplification. The score is rounded to 2 decimal places.
 
 Example: a topic has the keywords "graph neural network" and "message passing". A paper's title contains only "graph neural network", and its abstract contains both. Its score is 100 × (0.6 × 0.5 + 0.4 × 1.0) = 70.
 

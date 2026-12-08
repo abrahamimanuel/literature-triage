@@ -57,7 +57,7 @@ Every domain class, public method, and test function has a docstring that names 
 
 ### 8. Test isolation
 
-`tests/` imports only from `src/domain/` and from `tests/fakes.py`, which holds `FakeArxivGateway` and `InMemoryPdfStore` exactly as described in `design/07_test_plan.md`. Write one test function for each test case TC-01 to TC-44, named `test_tc01_...` to `test_tc44_...`, using the fixture papers and dates from the test plan. Tests reach a status only through public engine methods.
+`tests/` imports only from `src/domain/` and from `tests/fakes.py`, which holds `FakeArxivGateway` and `InMemoryPdfStore` exactly as described in `design/07_test_plan.md`. Write one test function for each test case TC-01 to TC-47, named `test_tc01_...` to `test_tc47_...`, using the fixture papers and dates from the test plan. Tests reach a status only through public engine methods.
 
 ### 9. Writing style
 
@@ -93,7 +93,7 @@ src/ui/
   main.py            NiceGUI entry point
 tests/
   fakes.py           FakeArxivGateway, InMemoryPdfStore
-  test_*.py          TC-01 to TC-44
+  test_*.py          TC-01 to TC-47
 ```
 
 ## Commands
