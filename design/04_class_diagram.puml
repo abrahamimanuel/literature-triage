@@ -63,7 +63,7 @@ package "src.domain" {
     +get_topic(topic_name: str): ResearchTopic
     +get_item(item_id: str): ReadingQueueItem
     -fetch_papers(topic: ResearchTopic): FetchSummary
-    -find_by_title(normalized_title: str): Optional[ReadingQueueItem]
+    -find_duplicate(paper: ArxivPaper): Optional[ReadingQueueItem]
     -next_queue_position(): int
   }
 

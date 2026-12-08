@@ -20,7 +20,7 @@ ANNOTATED : apply_new_version(paper) / paper = paper,\n  new_version_available =
 ARCHIVED : apply_new_version(paper) / paper = paper\n  (flag stays False: no download is possible)
 
 ' ---------- Creation and scoring (UC-02, UC-03) ----------
-[*] --> DISCOVERED : TriageEngine.fetch_papers()\n[no stored item has the same normalized_title]\n/ relevance_score = scorer.score(paper, topic.keywords)
+[*] --> DISCOVERED : TriageEngine.fetch_papers()\n[find_duplicate(paper) is None:\n  no stored item has the same\n  arXiv ID or normalized_title]\n/ relevance_score = scorer.score(paper, topic.keywords)
 
 DISCOVERED --> ARCHIVED : auto_archive()\n[relevance_score < scorer.threshold]\n/ archive_reason = LOW_RELEVANCE
 
@@ -46,9 +46,9 @@ DOWNLOADED --> ANNOTATED : add_note(note)\n/ notes.append(note)
 ANNOTATED --> ANNOTATED : add_note(note)\n/ notes.append(note)
 
 ' ---------- Archiving (UC-10) ----------
-DOWNLOADED --> ARCHIVED : archive()\n[researcher confirmed in UI]\n/ archive_reason = BY_RESEARCHER,\n  queue_position = None
+DOWNLOADED --> ARCHIVED : archive()\n[researcher confirmed in UI]\n/ archive_reason = BY_RESEARCHER,\n  queue_position = None,\n  new_version_available = False
 
-ANNOTATED --> ARCHIVED : archive()\n[researcher confirmed in UI]\n/ archive_reason = BY_RESEARCHER,\n  queue_position = None
+ANNOTATED --> ARCHIVED : archive()\n[researcher confirmed in UI]\n/ archive_reason = BY_RESEARCHER,\n  queue_position = None,\n  new_version_available = False
 
 note right of ARCHIVED
   Final status. No transition leaves ARCHIVED.

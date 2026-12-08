@@ -35,11 +35,10 @@ Arxiv --> Engine : papers: list[ArxivPaper]
 deactivate Arxiv
 
 loop for each p in papers
-  Engine -> Paper : normalized_title()
-  Paper --> Engine : title_key
-  Engine -> Engine : find_by_title(title_key)
+  Engine -> Engine : find_duplicate(p)
+  note right of Engine : first an item whose item_id or\npaper.arxiv_id equals p.arxiv_id,\nthen an item whose paper has the\nsame normalized_title() (BR-03)
 
-  alt no stored item has title_key
+  alt no duplicate found
     Engine -> Scorer : score(p, t.keywords)
     activate Scorer
     Scorer --> Engine : score
@@ -53,10 +52,10 @@ loop for each p in papers
       Engine -> Item : auto_archive()
       note right of Item : DISCOVERED -> ARCHIVED\narchive_reason = LOW_RELEVANCE
     end
-  else stored item i exists and p.is_newer_than(i.paper)
+  else duplicate i found and p.is_newer_than(i.paper)
     Engine -> Item : apply_new_version(p)
     note right of Item : status, notes, queue_position,\nscore unchanged.\nnew_version_available = True
-  else stored item i exists and p is the same age or older
+  else duplicate i found and p is the same age or older
     note over Engine : ignored_count += 1
   end
 end

@@ -19,7 +19,7 @@ Goal: a domain engine with a NiceGUI desktop interface. The researcher searches 
 In scope:
 
 * Searching arXiv by topic. Every searched topic is added to the subscription list automatically (`UC-01`).
-* Fetching papers for a topic and removing duplicates by title, keeping the latest version (`UC-02`).
+* Fetching papers for a topic and removing duplicates by arXiv ID or title, keeping the latest version (`UC-02`).
 * Scoring each new paper's relevance and archiving papers that fall below the threshold (`UC-03`).
 * Managing topic subscriptions: refreshing a topic, editing its keywords, changing its daily download limit, or deleting it (`UC-04`).
 * Adding a paper to the reading queue by ticking its checkbox (`UC-05`).
@@ -62,7 +62,12 @@ BR-02 Topic deletion. The researcher can delete a subscribed topic at any time. 
 
 ### Deduplication
 
-BR-03 Duplicate by title. Two papers are duplicates when their titles match after normalisation. Normalisation ignores letter case, trims leading and trailing whitespace, and collapses any run of whitespace (spaces, tabs, line breaks) into one space. Punctuation is compared as is. Different arXiv versions of a paper with the same title count as duplicates.
+BR-03 Duplicate by arXiv ID or title. A fetched paper duplicates a stored item when either of these holds. The system checks them in this order:
+
+1. The paper's arXiv ID equals the item's `item_id` or the arXiv ID of the item's current paper. Authors sometimes change the title between versions, and this check still treats the new version as the same paper.
+2. The paper's title matches the title of the item's current paper after normalisation. Normalisation ignores letter case, trims leading and trailing whitespace, and collapses any run of whitespace (spaces, tabs, line breaks) into one space. Punctuation is compared as is. This check catches the same paper uploaded again under a new arXiv ID.
+
+Different arXiv versions of the same paper count as duplicates.
 
 BR-04 Latest version wins. When a fetched paper duplicates a stored one, the system compares their arXiv `updated` timestamps.
 
@@ -70,7 +75,7 @@ BR-04 Latest version wins. When a fetched paper duplicates a stored one, the sys
 * An `ARCHIVED` item also gets the newer metadata, so its citation stays current, but it is not flagged. Archived items cannot be downloaded again, so the flag would have nothing to offer.
 * If the fetched paper is the same age or older, the system ignores it.
 
-The system never creates a second `ReadingQueueItem` for the same title. The item keeps the `item_id` it was created with, even when the newer paper has a different arXiv ID.
+The system never creates a second `ReadingQueueItem` for a paper that BR-03 treats as a duplicate. The item keeps the `item_id` it was created with, even when the newer paper has a different arXiv ID.
 
 ### Relevance scoring
 
@@ -104,7 +109,7 @@ BR-12 No duplicate download. The researcher can download a PDF only for a `TRIAG
 
 BR-13 Annotation. The researcher can write notes only on a paper whose PDF is downloaded (`DOWNLOADED` or `ANNOTATED`). The first note moves the item to `ANNOTATED`. Later notes are added without changing its status.
 
-BR-14 Archiving. The researcher can archive a paper in `DOWNLOADED` or `ANNOTATED`. A note is not required first. The interface asks the researcher to confirm before archiving, and the system records the reason as archived by the researcher. `ARCHIVED` is a final status: archived papers keep their PDF and notes, cannot be ticked back into the queue, and can still have their citation exported.
+BR-14 Archiving. The researcher can archive a paper in `DOWNLOADED` or `ANNOTATED`. A note is not required first. The interface asks the researcher to confirm before archiving, and the system records the reason as archived by the researcher. Archiving clears the New Version Available flag, because an archived paper cannot be downloaded again (BR-04). `ARCHIVED` is a final status: archived papers keep their PDF and notes, cannot be ticked back into the queue, and can still have their citation exported.
 
 ### Citation export
 
@@ -147,6 +152,8 @@ BR-20 arXiv failures. If arXiv cannot be reached or returns an error while fetch
 | F3 | What happens when a stored paper gets a newer version? | Update the existing item and flag it New Version Available. Downloading the new version is allowed. | BR-04, BR-12 |
 | F4 | Can a downloaded paper be archived without notes? | Yes, after the researcher confirms | BR-14 |
 | F5 | Can the relevance threshold be changed? | Yes, at any time | BR-06 |
+| F6 | Is a new version with a changed title but the same arXiv ID a duplicate? | Yes. The same arXiv ID always means the same paper. | BR-03 |
+| F7 | Does an archived paper keep the New Version Available flag? | No. Archiving clears it. | BR-14 |
 
 ## 7. Target tech stack and architecture
 

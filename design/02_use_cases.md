@@ -82,20 +82,20 @@ Extensions:
 * Secondary actor: arXiv API
 * Business rules: BR-03, BR-04, BR-15, BR-20
 * Preconditions: The topic is subscribed.
-* Postconditions: Every fetched paper is either stored as a new item, merged into an existing item as a newer version, or ignored. No title appears in more than one item.
+* Postconditions: Every fetched paper is either stored as a new item, merged into an existing item as a newer version, or ignored. No fetched paper creates a second item for an arXiv ID or title that is already stored.
 
 Main success scenario:
 
 1. System asks arXiv for the 25 most recent papers that match the topic's name.
-2. For each returned paper, System normalises the title and looks for a stored item with the same normalised title. No match is found.
+2. For each returned paper, System looks for a stored item that the paper duplicates (BR-03): first an item with the same arXiv ID, then an item with the same normalised title. No match is found.
 3. System checks the paper's citation fields (BR-15), creates a `ReadingQueueItem` in `DISCOVERED` linked to the topic, and scores it (includes `UC-03`).
 4. After the last paper, System reports how many papers were new, updated, ignored, and auto-archived.
 
 Extensions:
 
 * 1a. arXiv cannot be reached or returns an error: System raises `ArxivUnavailableError`. No stored item changes.
-* 2a. A stored item has the same normalised title, and the fetched paper has a later arXiv `updated` timestamp: System replaces the item's paper metadata with the fetched version, checks the citation fields again, and flags the item New Version Available, unless the item is `ARCHIVED`. The item keeps its status, notes, queue position, topic, and relevance score. The flow continues with the next paper.
-* 2b. A stored item has the same normalised title, and the fetched paper is the same age or older: System ignores the fetched paper. The flow continues with the next paper.
+* 2a. The paper duplicates a stored item, and the fetched paper has a later arXiv `updated` timestamp: System replaces the item's paper metadata with the fetched version, including a changed title, checks the citation fields again, and flags the item New Version Available, unless the item is `ARCHIVED`. The item keeps its status, notes, queue position, topic, and relevance score. The flow continues with the next paper.
+* 2b. The paper duplicates a stored item, and the fetched paper is the same age or older: System ignores the fetched paper. The flow continues with the next paper.
 * 3a. One or more citation fields are missing or invalid: System still creates the item, but leaves `metadata_verified` false. The item can move through the reading pipeline, but its citation cannot be exported (`UC-09`).
 
 ### UC-03: Score relevance and auto-archive
@@ -258,14 +258,14 @@ Kingma, D. P., & Ba, J. (2014). Adam: A Method for Stochastic Optimization (arXi
 * Primary actor: Researcher
 * Business rules: BR-14
 * Preconditions: The item is in `DOWNLOADED` or `ANNOTATED`.
-* Postconditions: The item is `ARCHIVED`, is no longer in the reading queue, and still has its PDF and notes.
+* Postconditions: The item is `ARCHIVED`, is no longer in the reading queue, still has its PDF and notes, and is not flagged New Version Available.
 
 Main success scenario:
 
 1. Researcher clicks Archive on a paper in the reading queue.
 2. The interface asks the researcher to confirm.
 3. Researcher confirms.
-4. System moves the item to `ARCHIVED` and records the reason as archived by the researcher. The PDF and notes stay.
+4. System moves the item to `ARCHIVED`, records the reason as archived by the researcher, and clears the New Version Available flag. The PDF and notes stay.
 5. The paper leaves the reading queue and appears in the Archive view.
 
 Extensions:
@@ -307,7 +307,7 @@ Extensions:
 | :--- | :--- |
 | BR-01 Auto-subscription | UC-01, UC-04 |
 | BR-02 Topic deletion | UC-04 |
-| BR-03 Duplicate by title | UC-02 |
+| BR-03 Duplicate by arXiv ID or title | UC-02 |
 | BR-04 Latest version wins | UC-02 |
 | BR-05 Relevance score | UC-03 |
 | BR-06 Auto-archive threshold | UC-03, UC-11 |
