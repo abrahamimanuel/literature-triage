@@ -1,0 +1,27 @@
+# Bibtex Extractor Questions
+1. What type of citation format do you want?
+answer: Bibtex format, we can accept other format the paper have, max 2 style
+
+
+# Relevance Scorer Questions
+1. How should we score the relevance? Which one should have higher score?
+answer: Title, or keywords, or abstract, or embedding (if possible)
+
+# ReadingQueue Item Questions
+1. How do you want them to be sorted?
+answer: sequentially (by the order of the process/download)
+
+2. What are the criterions, so that the papers go into reading queue? score threshold?
+answer: manual ticked box, if the reader want it to be put into the reading queue, just tick the box beside it.
+
+# Deduplicate Questions
+1. Same title but different version, will it considered as duplicate?
+answer: yes, as long as the title are the same, make it automatically prioritize the latest version.
+
+# Daily Download Limit Questions"
+1. How do you want it to be limited?
+answer: just use manual (hardcoded) limit (static limit), user can adjust it.
+
+# NiceGUI Questions
+1. What do you mean by Topic Subscription Manager?
+answer: so it is like a list, where autofilled when searching papers of specific topic, the topic of that papers will be added to the list, user can delete it anytime they want
