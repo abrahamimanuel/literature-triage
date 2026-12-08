@@ -47,7 +47,7 @@ Build a NiceGUI interface in `src/ui/` that lets the researcher run every use ca
 * contains no business rules and calls only public `TriageEngine` methods;
 * passes `date.today()` and `datetime.now()` into engine methods that need them;
 * shows a confirmation dialog before `remove_from_queue` on a `DOWNLOADED` or `ANNOTATED` item, with the text "The PDF and all notes for this paper will be deleted. This cannot be undone.", and before `archive`;
-* catches `TriageError`, shows its message with `ui.notify`, and does not crash;
+* catches `TriageError`, and `OSError` from saving or deleting files, shows the message with `ui.notify`, and does not crash;
 * disables the export buttons when `paper.metadata_verified` is false and lists the missing fields in a tooltip;
 * calls `JsonStateStore.save` after every action that changes state.
 
@@ -57,7 +57,7 @@ Every domain class, public method, and test function has a docstring that names 
 
 ### 8. Test isolation
 
-`tests/` imports only from `src/domain/` and from `tests/fakes.py`, which holds `FakeArxivGateway` and `InMemoryPdfStore` exactly as described in `design/07_test_plan.md`. Write one test function for each test case TC-01 to TC-47, named `test_tc01_...` to `test_tc47_...`, using the fixture papers and dates from the test plan. Tests reach a status only through public engine methods.
+`tests/` imports only from `src/domain/` and from `tests/fakes.py`, which holds `FakeArxivGateway` and `InMemoryPdfStore` exactly as described in `design/07_test_plan.md`. Write one test function for each test case TC-01 to TC-50, named `test_tc01_...` to `test_tc50_...`, using the fixture papers and dates from the test plan. Tests reach a status only through public engine methods.
 
 ### 9. Writing style
 
@@ -93,7 +93,7 @@ src/ui/
   main.py            NiceGUI entry point
 tests/
   fakes.py           FakeArxivGateway, InMemoryPdfStore
-  test_*.py          TC-01 to TC-47
+  test_*.py          TC-01 to TC-50
 ```
 
 ## Commands

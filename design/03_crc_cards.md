@@ -29,14 +29,16 @@ Enumerations:
 
 | Knows | Does | Collaborators |
 | :--- | :--- | :--- |
-| All topics, subscribed or not (`topics: dict[str, ResearchTopic]`, keyed by lower-case name)<br>All items (`items: dict[str, ReadingQueueItem]`, keyed by `item_id`)<br>`scorer: RelevanceScorer`<br>`exporter: BibtexExporter`<br>`arxiv: ArxivGateway`<br>`pdf_store: PdfStore` | Subscribes a topic and fetches its papers: `search_topic(query)` (`UC-01`)<br>Fetches, deduplicates, and scores papers: `refresh_topic(topic_name)` (`UC-02`, `UC-03`)<br>Edits a topic: `update_topic_keywords(topic_name, keywords)`, `set_topic_daily_limit(topic_name, limit)`, `unsubscribe_topic(topic_name)` (`UC-04`)<br>Ticks a paper: `add_to_queue(item_id)` (`UC-05`)<br>Unticks a paper and deletes its PDF: `remove_from_queue(item_id)` (`UC-06`)<br>Downloads a PDF: `download_pdf(item_id, today)` (`UC-07`)<br>Adds a note: `annotate(item_id, text, now)` (`UC-08`)<br>Exports a citation: `export_citation(item_id, citation_format)` (`UC-09`)<br>Archives a paper: `archive(item_id)` (`UC-10`)<br>Changes and reports the threshold: `set_relevance_threshold(value)`, `get_relevance_threshold()` (`UC-11`)<br>Lists views for the UI: `get_feed()`, `get_reading_queue()`, `get_archive()`, `get_subscribed_topics()`<br>Looks up one topic or item: `get_topic(topic_name)`, `get_item(item_id)`<br>Hands its full state to the save file: `get_all_topics()`, `get_all_items()` | `ResearchTopic`<br>`ArxivPaper`<br>`ReadingQueueItem`<br>`RelevanceScorer`<br>`BibtexExporter`<br>`FetchSummary`<br>`ArxivGateway`<br>`PdfStore` |
+| All topics, subscribed or not (`topics: dict[str, ResearchTopic]`, keyed by lower-case name)<br>All items (`items: dict[str, ReadingQueueItem]`, keyed by `item_id`)<br>`scorer: RelevanceScorer`<br>`exporter: BibtexExporter`<br>`arxiv: ArxivGateway`<br>`pdf_store: PdfStore` | Subscribes a topic and fetches its papers, returning a `FetchSummary`: `search_topic(query)` (`UC-01`)<br>Fetches, deduplicates, and scores papers, returning a `FetchSummary`: `refresh_topic(topic_name)` (`UC-02`, `UC-03`)<br>Edits a topic: `update_topic_keywords(topic_name, keywords)`, `set_topic_daily_limit(topic_name, limit)`, `unsubscribe_topic(topic_name)` (`UC-04`)<br>Ticks a paper: `add_to_queue(item_id)` (`UC-05`)<br>Unticks a paper and deletes its PDF: `remove_from_queue(item_id)` (`UC-06`)<br>Downloads a PDF: `download_pdf(item_id, today)` (`UC-07`)<br>Adds a note: `annotate(item_id, text, now)` (`UC-08`)<br>Exports a citation: `export_citation(item_id, citation_format)` (`UC-09`)<br>Archives a paper: `archive(item_id)` (`UC-10`)<br>Changes and reports the threshold: `set_relevance_threshold(value)`, `get_relevance_threshold()` (`UC-11`)<br>Lists views for the UI: `get_feed()`, `get_reading_queue()`, `get_archive()`, `get_subscribed_topics()`<br>Looks up one topic or item: `get_topic(topic_name)`, `get_item(item_id)`<br>Hands its full state to the save file: `get_all_topics()`, `get_all_items()` | `ResearchTopic`<br>`ArxivPaper`<br>`ReadingQueueItem`<br>`RelevanceScorer`<br>`BibtexExporter`<br>`FetchSummary`<br>`ArxivGateway`<br>`PdfStore` |
 
 Notes:
 
-* `get_feed()` returns `DISCOVERED` items, highest relevance score first. `get_reading_queue()` returns `TRIAGED`, `DOWNLOADED`, and `ANNOTATED` items in queue position order (BR-08). `get_archive()` returns `ARCHIVED` items.
+* The constructor builds its own `RelevanceScorer(threshold)` and `BibtexExporter()`. It stores the given topics and items in its dictionaries, keyed by `name` and `item_id`.
+* `get_feed()` returns `DISCOVERED` items, highest relevance score first, with equal scores ordered by `item_id`. `get_reading_queue()` returns `TRIAGED`, `DOWNLOADED`, and `ANNOTATED` items in queue position order (BR-08). `get_archive()` returns `ARCHIVED` items ordered by `item_id`. `get_subscribed_topics()` and `get_all_topics()` are ordered by `name`. `get_all_items()` is ordered by `item_id`.
 * The engine finds duplicates by comparing `ArxivPaper.normalized_title()` against the stored items (BR-03).
 * In `download_pdf`, the engine runs every check before it changes anything: item checks, then the topic quota, then the arXiv download, then saving the file. Only after all of these succeed does it record the download on the topic and the item (BR-20). If `topic.remaining_downloads(today)` is 0, the engine raises `DownloadQuotaExceededError` before contacting arXiv.
-* A new item's `item_id` is the arXiv ID of the first version fetched. It does not change when a newer version replaces the paper.
+* A new item's `item_id` is the arXiv ID of the first version fetched. It never changes, even when a newer paper with the same title but a different arXiv ID replaces it. After that, `item.paper.arxiv_id` and `item_id` differ, and that is expected (BR-04).
+* If `pdf_store.save` raises (for example, the disk is full), `download_pdf` lets the error propagate unchanged. Nothing has been recorded on the topic or the item at that point, so no state changes.
 * Methods that depend on the date take it as a parameter (`today`, `now`), so tests can control time.
 * A newly ticked item gets a queue position one higher than the highest position currently in the queue, so it always lands at the end (BR-08). The engine works this out from the items each time it is needed.
 * Every method that takes a `topic_name` normalises it the same way as `ResearchTopic.from_query` before looking it up.
@@ -62,7 +64,7 @@ Notes:
 
 | Knows | Does | Collaborators |
 | :--- | :--- | :--- |
-| `arxiv_id: str` (without version, e.g. `1412.6980`)<br>`version: int`<br>`title: str`<br>`authors: list[str]`<br>`abstract: str`<br>`primary_category: str`<br>`published: datetime`<br>`updated: datetime`<br>`abs_url: str`<br>`pdf_url: str` | Gives its title in normalised form for duplicate checks: `normalized_title()` (`UC-02`)<br>Says whether it is a newer version than another paper: `is_newer_than(other)` (`UC-02`)<br>Lists any citation fields that are missing or invalid: `missing_citation_fields()` (`UC-02`, `UC-09`)<br>Says whether all citation fields passed: `metadata_verified` (derived from `missing_citation_fields()`) (`UC-09`) | None |
+| `arxiv_id: str` (without version, e.g. `1412.6980`)<br>`version: int`<br>`title: str`<br>`authors: list[str]`<br>`abstract: str`<br>`primary_category: str`<br>`published: Optional[datetime]`<br>`updated: datetime`<br>`abs_url: str`<br>`pdf_url: str` | Gives its title in normalised form for duplicate checks: `normalized_title()` (`UC-02`)<br>Says whether it is a newer version than another paper: `is_newer_than(other)` (`UC-02`)<br>Lists any citation fields that are missing or invalid: `missing_citation_fields()` (`UC-02`, `UC-09`)<br>Says whether all citation fields passed: `metadata_verified` (derived from `missing_citation_fields()`) (`UC-09`) | None |
 
 Notes:
 
@@ -87,7 +89,7 @@ Notes:
 
 * Any method called in a status that does not allow it raises `InvalidStateTransitionError` and changes nothing (BR-18).
 * `ensure_can_download()` raises `DuplicateDownloadError` when the item already has a PDF and `new_version_available` is false (BR-12).
-* `remove_from_queue()` returns the path of the PDF it dropped, so the engine can ask `PdfStore` to delete the file (BR-09).
+* `remove_from_queue()` clears `pdf_path`, `notes`, `queue_position`, and `new_version_available`, then returns the path of the PDF it dropped, so the engine can ask `PdfStore` to delete the file (BR-09).
 * `apply_new_version(paper)` replaces `paper` and sets `new_version_available` to true, except in `ARCHIVED`, where it replaces `paper` and leaves the flag false. It never changes `status`, `notes`, `queue_position`, `topic`, or `relevance_score` (BR-04).
 * `mark_downloaded(pdf_path)` always sets `new_version_available` to false, because the stored PDF is now the latest version.
 * `ensure_can_download()` checks the status first. `DISCOVERED` or `ARCHIVED` raises `InvalidStateTransitionError` even if a PDF exists.
@@ -106,7 +108,7 @@ Notes:
 
 | Knows | Does | Collaborators |
 | :--- | :--- | :--- |
-| `threshold: float` (default 20)<br>`TITLE_WEIGHT = 0.6`<br>`ABSTRACT_WEIGHT = 0.4` | Scores a paper against a list of keywords: `score(paper, keywords)` (`UC-03`)<br>Says whether a score falls below the threshold: `is_below_threshold(score)` (`UC-03`)<br>Changes the threshold: `set_threshold(value)` (`UC-11`) | `ArxivPaper` |
+| `threshold: float`<br>`DEFAULT_THRESHOLD = 20.0`<br>`TITLE_WEIGHT = 0.6`<br>`ABSTRACT_WEIGHT = 0.4` | Scores a paper against a list of keywords: `score(paper, keywords)` (`UC-03`)<br>Says whether a score falls below the threshold: `is_below_threshold(score)` (`UC-03`)<br>Changes the threshold: `set_threshold(value)` (`UC-11`) | `ArxivPaper` |
 
 Notes:
 
@@ -137,6 +139,7 @@ Notes:
 
 Notes:
 
+* `topic_name` is the topic's normalised `name`.
 * `new_count` counts every item created in the fetch, including ones archived for low relevance. `auto_archived_count` is the part of `new_count` that was archived. So `new_count + updated_count + ignored_count` equals the number of papers arXiv returned.
 
 ### Interface: `ArxivGateway` (port)

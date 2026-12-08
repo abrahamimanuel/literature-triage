@@ -24,6 +24,8 @@ When a test needs an item in a given status, it gets there through public engine
 | `P_LOW` | 2612.00002 | 1 | Protein Folding with Transformers | Eve Park | We study protein structure. | 2026-11-03 | 0.0 |
 | `P_EDGE` | 2612.00003 | 1 | Message Passing Basics | Finn Ross | A short note on graph theory. | 2026-11-04 | 20.0 (with keywords `["graph", "neural"]`) |
 | `P_UNVERIFIED` | 2612.00004 | 1 | Graph Neural Network Survey | (none) | A survey of graph neural network methods. | 2026-11-05 | 100.0 |
+| `P_UNVERIFIED_V2` | 2612.00004 | 2 | Graph Neural Network Survey | Gina Hart | A survey of graph neural network methods. | 2026-11-25 | not rescored |
+| `P_GNN_DUP_NEW` | 2612.00010 | 1 | GRAPH NEURAL NETWORK PRUNING | Carol Diaz | Same title, newer upload. | 2026-11-25 | not rescored |
 | `P_ADAM` | 1412.6980 | 9 | Adam: A Method for Stochastic Optimization | Diederik P. Kingma, Jimmy Ba | (any) | 2017-01-30 | n/a |
 
 All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.org/abs/{arxiv_id}"`, and `pdf_url = "https://arxiv.org/pdf/{arxiv_id}"`. `published` equals `updated`, except for `P_ADAM`, which was published on 2014-12-22.
@@ -71,7 +73,7 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | TC-20 | `UC-05` ext 2a, BR-18 | Item from `P_LOW` is `ARCHIVED` (low relevance) | `add_to_queue(item_id)` | Raises `InvalidStateTransitionError`. Status stays `ARCHIVED`. |
 | TC-21 | `UC-06` ext 2a, BR-08, BR-09 | Queue is `[A, B]`, both `TRIAGED` | `remove_from_queue(A)`, then `add_to_queue(A)` | After removal, A is `DISCOVERED` with `queue_position is None` and is back in `get_feed()`. After re-adding, the queue is `[B, A]`. |
 | TC-22 | `UC-06` main, BR-09, BR-11 | Item A is `ANNOTATED` with a PDF and 2 notes, downloaded on D1 | `remove_from_queue(A)` | A is `DISCOVERED`. `pdf_path is None`. `notes == []`. The PDF is gone from `InMemoryPdfStore.files`. `topic.remaining_downloads(D1) == 9` (no refund). |
-| TC-23 | `UC-06` main, BR-09 | Item A is `DOWNLOADED` (no notes) | `remove_from_queue(A)` | A is `DISCOVERED`. `pdf_path is None`. The PDF is gone from the store. |
+| TC-23 | `UC-06` main, BR-09 | Item A is `DOWNLOADED` (no notes). A refresh then returns `P_GNN_V2`, so `new_version_available == True`. | `remove_from_queue(A)` | A is `DISCOVERED`. `pdf_path is None`. `new_version_available == False`. The PDF is gone from the store. |
 | TC-24 | `UC-06` ext 4a, BR-18 | Item A is `DISCOVERED` | `remove_from_queue(A)` | Raises `InvalidStateTransitionError`. A is unchanged. |
 
 ### Downloading (UC-07)
@@ -132,6 +134,14 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | :--- | :--- | :--- | :--- | :--- |
 | TC-47 | `UC-07` ext 2b, BR-12, `05_state_diagram` `DOWNLOADED -> DOWNLOADED` | Item A is `DOWNLOADED` on D1 (no notes). A refresh returns `P_GNN_V2`, so `new_version_available == True`. | `download_pdf(A, D1)` | A stays `DOWNLOADED` and `new_version_available == False`. The store holds `b"PDF:2612.00001v2"` at `mem/2612.00001.pdf`. `remaining_downloads(D1) == 8`. |
 
+### Metadata verification details and title-only duplicates
+
+| Test ID | UML source | Setup (Given) | Action (When) | Expected outcome (Then) |
+| :--- | :--- | :--- | :--- | :--- |
+| TC-48 | BR-15, `ArxivPaper.missing_citation_fields` | Paper X built directly with `arxiv_id = "not-an-id"`, `title = "   "`, `authors = ["  "]`, `published = None`, `abs_url = "ftp://example.org/x"`, other fields valid. Paper Y is `P_ADAM` with `arxiv_id = "hep-th/9901001"` and `abs_url = "http://arxiv.org/abs/hep-th/9901001"`. | `X.missing_citation_fields()` and `Y.missing_citation_fields()` | X returns `["arxiv_id", "title", "authors", "published", "abs_url"]` in that order and `X.metadata_verified == False`. Y returns `[]` and `Y.metadata_verified == True`. |
+| TC-49 | `UC-02` ext 2a, BR-04, BR-15 | Gateway returns `[P_UNVERIFIED]`, then `search_topic("Graph Neural Network")`. The item is `DISCOVERED` and unverified. Gateway now returns `[P_UNVERIFIED_V2]`. | `refresh_topic("graph neural network")`, then `export_citation("2612.00004", BIBTEX)` | Summary has `updated_count == 1`. `paper.metadata_verified == True`. `new_version_available == True`. Status stays `DISCOVERED`. The export succeeds and starts with `@misc{hart2026graph,`. |
+| TC-50 | `UC-02` ext 2a, BR-03, BR-04 | Item from `P_GNN_V1` is `DISCOVERED`. Gateway now returns `[P_GNN_DUP_NEW]`, which has the same title in capitals, a different arXiv ID, and a later `updated`. | `refresh_topic("graph neural network")` | Summary has `updated_count == 1`. `get_all_items()` still has one item. Its `item_id` is still `"2612.00001"`, its `paper.arxiv_id` is `"2612.00010"`, and `new_version_available == True`. |
+
 ## 3. Coverage
 
 ### Business rules
@@ -140,8 +150,8 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | :--- | :--- |
 | BR-01 Auto-subscription | TC-01, TC-03, TC-04 |
 | BR-02 Topic deletion | TC-06, TC-32 |
-| BR-03 Duplicate by title | TC-09 |
-| BR-04 Latest version wins | TC-10, TC-11, TC-46 |
+| BR-03 Duplicate by title | TC-09, TC-50 |
+| BR-04 Latest version wins | TC-10, TC-11, TC-46, TC-49, TC-50 |
 | BR-05 Relevance score | TC-01, TC-13, TC-18 |
 | BR-06 Auto-archive threshold | TC-14, TC-15, TC-16 |
 | BR-07 Manual queue entry | TC-19 |
@@ -152,7 +162,7 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | BR-12 No duplicate download | TC-26, TC-27, TC-47 |
 | BR-13 Annotation | TC-33 |
 | BR-14 Archiving | TC-39, TC-40, TC-41, TC-43 |
-| BR-15 Automatic metadata verification | TC-12 |
+| BR-15 Automatic metadata verification | TC-12, TC-48, TC-49 |
 | BR-16 Export guard | TC-38, TC-39 |
 | BR-17 Citation formats | TC-36, TC-37 |
 | BR-18 Illegal transitions | TC-20, TC-24, TC-28, TC-35, TC-42, TC-43 |
@@ -176,7 +186,7 @@ All fixture papers have `primary_category = "cs.LG"`, `abs_url = "https://arxiv.
 | `ANNOTATED -> ANNOTATED` (add_note) | TC-33 |
 | `DOWNLOADED -> ARCHIVED` | TC-40 |
 | `ANNOTATED -> ARCHIVED` | TC-41 |
-| `apply_new_version` (internal, sets the flag) | TC-10, TC-27 |
+| `apply_new_version` (internal, sets the flag) | TC-10 (`TRIAGED`), TC-27 (`ANNOTATED`), TC-47 (`DOWNLOADED`), TC-49 and TC-50 (`DISCOVERED`) |
 | `apply_new_version` (internal in `ARCHIVED`, no flag) | TC-46 |
 | Illegal calls | TC-20, TC-24, TC-26, TC-28, TC-35, TC-42, TC-43 |
 

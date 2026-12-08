@@ -167,7 +167,7 @@ Main success scenario:
 1. Researcher unticks the checkbox next to a paper in the reading queue.
 2. The item is `DOWNLOADED` or `ANNOTATED`, so the interface warns that the PDF and notes will be deleted and that this cannot be undone, and asks the researcher to confirm.
 3. Researcher confirms.
-4. System deletes the item's PDF and notes, clears its queue position, and moves it to `DISCOVERED`.
+4. System deletes the item's PDF and notes, clears its queue position and its New Version Available flag, and moves it to `DISCOVERED`.
 5. The paper leaves the reading queue and returns to the feed, ranked by its relevance score.
 
 Extensions:

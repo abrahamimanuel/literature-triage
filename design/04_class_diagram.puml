@@ -92,7 +92,7 @@ package "src.domain" {
     +authors: list[str]
     +abstract: str
     +primary_category: str
-    +published: datetime
+    +published: Optional[datetime]
     +updated: datetime
     +abs_url: str
     +pdf_url: str

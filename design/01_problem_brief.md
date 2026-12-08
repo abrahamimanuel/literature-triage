@@ -70,7 +70,7 @@ BR-04 Latest version wins. When a fetched paper duplicates a stored one, the sys
 * An `ARCHIVED` item also gets the newer metadata, so its citation stays current, but it is not flagged. Archived items cannot be downloaded again, so the flag would have nothing to offer.
 * If the fetched paper is the same age or older, the system ignores it.
 
-The system never creates a second `ReadingQueueItem` for the same title.
+The system never creates a second `ReadingQueueItem` for the same title. The item keeps the `item_id` it was created with, even when the newer paper has a different arXiv ID.
 
 ### Relevance scoring
 
@@ -90,7 +90,7 @@ BR-07 Manual queue entry. A paper enters the reading queue only when the researc
 
 BR-08 Queue order. The reading queue lists items in the order the researcher added them, oldest first. Relevance score does not affect the order. If the researcher unticks an item and ticks it again, it goes to the end of the queue.
 
-BR-09 Queue removal. Unticking a paper in `TRIAGED`, `DOWNLOADED`, or `ANNOTATED` sends it back to `DISCOVERED` and permanently deletes its downloaded PDF and all of its notes. Before unticking a `DOWNLOADED` or `ANNOTATED` item, the interface warns the researcher that the deletion cannot be undone and asks them to confirm.
+BR-09 Queue removal. Unticking a paper in `TRIAGED`, `DOWNLOADED`, or `ANNOTATED` sends it back to `DISCOVERED`, permanently deletes its downloaded PDF and all of its notes, and clears its New Version Available flag. Before unticking a `DOWNLOADED` or `ANNOTATED` item, the interface warns the researcher that the deletion cannot be undone and asks them to confirm.
 
 ### Downloading
 
@@ -108,11 +108,11 @@ BR-14 Archiving. The researcher can archive a paper in `DOWNLOADED` or `ANNOTATE
 
 ### Citation export
 
-BR-15 Automatic metadata verification. Whenever the system fetches a paper, or updates a stored paper to a newer version (BR-04), it checks that these citation fields are present and valid: arXiv ID, title, at least one author, publication year, and arXiv URL. If every field passes, the system marks the paper `metadata_verified`. The researcher does not have to do anything.
+BR-15 Automatic metadata verification. Whenever the system fetches a paper, or updates a stored paper to a newer version (BR-04), it checks that these citation fields are present and valid: arXiv ID, title, at least one author, publication date (`published`), and arXiv URL. If every field passes, the system marks the paper `metadata_verified`. The researcher does not have to do anything.
 
 BR-16 Export guard. A citation can be exported in any `ReadingStatus`, but only when the paper's `metadata_verified` is true. Otherwise the system raises `UnverifiedMetadataError`, which lists the missing or invalid fields.
 
-BR-17 Citation formats. The system supports two formats: BibTeX (a `@misc` entry with `eprint`, `archivePrefix`, and `primaryClass` fields) and APA 7th edition (preprint reference). Both use the year of the paper's first arXiv submission (`published`).
+BR-17 Citation formats. The system supports two formats: BibTeX (a `@misc` entry with the fields `title`, `author`, `year`, `eprint`, `archivePrefix`, `primaryClass`, and `url`) and APA 7th edition (preprint reference). Both use the year of the paper's first arXiv submission (`published`).
 
 ### State integrity and errors
 

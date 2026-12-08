@@ -27,11 +27,11 @@ DISCOVERED --> ARCHIVED : auto_archive()\n[relevance_score < scorer.threshold]\n
 ' ---------- Reading queue (UC-05, UC-06) ----------
 DISCOVERED --> TRIAGED : add_to_queue(position)\n/ queue_position = position
 
-TRIAGED --> DISCOVERED : remove_from_queue()\n/ queue_position = None
+TRIAGED --> DISCOVERED : remove_from_queue()\n/ queue_position = None,\n  new_version_available = False
 
-DOWNLOADED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  return old pdf_path for deletion
+DOWNLOADED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  new_version_available = False,\n  return old pdf_path for deletion
 
-ANNOTATED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  return old pdf_path for deletion
+ANNOTATED --> DISCOVERED : remove_from_queue()\n[researcher confirmed deletion in UI]\n/ pdf_path = None, notes = [],\n  queue_position = None,\n  new_version_available = False,\n  return old pdf_path for deletion
 
 ' ---------- Download (UC-07) ----------
 TRIAGED --> DOWNLOADED : mark_downloaded(pdf_path)\n[pdf_path is None\n & topic.remaining_downloads(today) > 0]\n/ self.pdf_path = pdf_path,\n  new_version_available = False
