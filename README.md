@@ -2,8 +2,6 @@
 
 A small desktop web app for a researcher who follows several arXiv topics. You search a topic, the app fetches the newest papers, scores each one against the topic's keywords, and hides the ones that score too low. You tick the papers worth reading into a reading queue, download their PDFs (within a daily limit per topic), write notes, export a BibTeX or APA citation, and archive a paper when you are done with it.
 
-This is the final project for the System Analysis course (Project 1). The design in [design/](design/) came first, and the code was generated from it with OpenCode. The design is the source of truth: when the code and the design disagreed, the design was fixed first (with a recorded decision), then the code was rebuilt.
-
 ![Reading queue](docs/screenshots/03_queue.png)
 
 ## Running it
@@ -50,7 +48,7 @@ The interface has four tabs and a Settings dialog. Each action maps to one use c
 | UC-10 Archive paper | Reading Queue and Status Board | Moves a downloaded or annotated paper to the Archive, after a confirmation. Archiving cannot be undone. |
 | UC-11 Configure relevance threshold | Settings | Set the threshold (0 to 100, default 20). It applies to papers fetched from then on. |
 
-### Business rules worth knowing
+### Business rules
 
 The full list is BR-01 to BR-20 in [design/01_problem_brief.md](design/01_problem_brief.md). The ones you notice when using the app:
 
@@ -138,19 +136,3 @@ tests/                one test per test case, TC-01 to TC-54
 ```
 
 Every domain class, public method, and test has a docstring naming the use case, rule, or test case it covers, such as `Implements UC-07.` or `Verifies TC-27.`
-
-## How it was built
-
-1. Wrote the problem brief from the stakeholder interview in [requirements/interview_outcome.txt](requirements/interview_outcome.txt), then the use cases, CRC cards, UML diagrams, and test plan. Wrote `AGENTS.md` and committed all of it before any code.
-2. Ran OpenCode in PLAN mode to check the design for contradictions and gaps. Each finding was fixed in the design and recorded in the decisions log, and PLAN was run again until it came back clean.
-3. Ran OpenCode in BUILD mode in three stages: the domain layer with its tests, then the infrastructure, then the UI.
-4. Reviewed each build against the design: ran the tests, ran the app against the real arXiv API, and clicked through every use case. Problems in the code went back to OpenCode as BUILD prompts. Problems in the design (for example, what happens when a PDF cannot be deleted because it is open in another program) were settled first, added to the design with a new test case, and then built.
-
-The git history shows each of these steps as its own commit.
-
-## Known limitations
-
-* Keyword matching is plain substring matching, so the keyword "graph" also matches "Graphical". The stakeholder asked for title and abstract scoring and left embeddings for later.
-* An archived paper cannot be moved back to the queue. This was a deliberate choice (decision F8 in the problem brief).
-* Long BibTeX lines scroll sideways in the citation dialog.
-* arXiv asks clients to wait 3 seconds between requests, so searching several topics in a row takes a few seconds each.
